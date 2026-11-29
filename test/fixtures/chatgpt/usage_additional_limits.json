@@ -1,0 +1,56 @@
+{
+  "plan_type": "pro",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": {
+      "used_percent": 10,
+      "limit_window_seconds": 18000,
+      "reset_at": 1784530149
+    },
+    "secondary_window": {
+      "used_percent": 20,
+      "limit_window_seconds": 604800,
+      "reset_at": 1784900000
+    }
+  },
+  "additional_rate_limits": [
+    {
+      "id": "codex_spark",
+      "title": "Codex Spark 5-hour",
+      "primary_window": {
+        "used_percent": 55,
+        "limit_window_seconds": 18000,
+        "reset_at": 1784530149
+      },
+      "secondary_window": {
+        "used_percent": 70.5,
+        "limit_window_seconds": 604800,
+        "reset_at": 1784900000
+      }
+    },
+    {
+      "limit_name": "GPT-5.3-Codex-Spark",
+      "metered_feature": "codex_bengalfox",
+      "rate_limit": {
+        "allowed": true,
+        "limit_reached": true,
+        "primary_window": {
+          "used_percent": 100,
+          "limit_window_seconds": 18000,
+          "reset_at": 1784530149
+        },
+        "secondary_window": null
+      }
+    },
+    {
+      "rate_limit": {
+        "primary_window": {
+          "used_percent": 5,
+          "limit_window_seconds": 18000
+        }
+      }
+    },
+    "not-an-object"
+  ]
+}

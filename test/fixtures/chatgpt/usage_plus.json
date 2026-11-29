@@ -1,0 +1,40 @@
+{
+  "user_id": "user-fake",
+  "account_id": "account-fake",
+  "email": "chatgpt-user@example.com",
+  "plan_type": "plus",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": {
+      "used_percent": 9,
+      "limit_window_seconds": 18000,
+      "reset_after_seconds": 584,
+      "reset_at": 1784530149
+    },
+    "secondary_window": {
+      "used_percent": 24.5,
+      "limit_window_seconds": 604800,
+      "reset_after_seconds": 5840,
+      "reset_at": 1784900000
+    }
+  },
+  "code_review_rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": {
+      "used_percent": 0,
+      "limit_window_seconds": 604800,
+      "reset_after_seconds": 604800,
+      "reset_at": 1785000000
+    },
+    "secondary_window": null
+  },
+  "additional_rate_limits": null,
+  "credits": {
+    "has_credits": false,
+    "unlimited": false,
+    "balance": "0"
+  },
+  "promo": null
+}

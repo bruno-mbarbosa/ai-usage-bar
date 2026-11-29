@@ -1,0 +1,65 @@
+{
+  "limits": [
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": 12.5,
+      "resets_at": "2026-01-19T03:00:00.248750+00:00",
+      "scope": "opus",
+      "severity": "normal",
+      "is_active": true
+    },
+    {
+      "kind": "session",
+      "group": "session",
+      "utilization": 54,
+      "resets_at": "2026-01-14T07:00:00.248722+00:00",
+      "is_active": true
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": "40",
+      "resets_at": 1768791600,
+      "scope": {
+        "model": {
+          "display_name": "Sonnet 4.5",
+          "id": "claude-sonnet-4-5"
+        }
+      }
+    },
+    {
+      "kind": "weekly_all",
+      "group": "weekly",
+      "percent": 31.0,
+      "resets_at": 1768791600000
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": 140,
+      "scope": {
+        "surface": "oauth_apps"
+      }
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": null,
+      "scope": "sonnet"
+    },
+    {
+      "kind": "monthly_extra",
+      "group": "monthly",
+      "percent": -5,
+      "future_field": {
+        "nested": true
+      }
+    }
+  ],
+  "five_hour": {
+    "utilization": 99.0,
+    "resets_at": "2026-01-14T07:00:00+00:00"
+  },
+  "unknown_root_field": [1, 2, 3]
+}
