@@ -1,12 +1,12 @@
 import 'package:ai_usage_bar/app/app.dart';
-import 'package:ai_usage_bar/data/services/status_bar/method_channel_status_bar_service.dart';
+import 'package:ai_usage_bar/di/dependency_container.dart';
+import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:flutter/widgets.dart';
-
-const _placeholderTitle = 'C –% · O –%';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final statusBarService = MethodChannelStatusBarService();
-  runApp(AiUsageBarApp(statusBarService: statusBarService));
-  await statusBarService.setTitle(_placeholderTitle);
+  DependencyContainer.init();
+  final usageCubit = DependencyContainer.sl<UsageCubit>();
+  runApp(AiUsageBarApp(usageCubit: usageCubit));
+  await usageCubit.start();
 }

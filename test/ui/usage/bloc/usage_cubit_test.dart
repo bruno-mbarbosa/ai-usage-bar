@@ -1,0 +1,801 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:ai_usage_bar/data/services/status_bar/status_bar_service.dart';
+import 'package:ai_usage_bar/domain/models/provider_usage.dart';
+import 'package:ai_usage_bar/domain/models/usage_failure.dart';
+import 'package:ai_usage_bar/domain/models/usage_provider.dart';
+import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
+import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
+import 'package:bloc_test/bloc_test.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../helpers/usage_fixtures.dart';
+import '../../../helpers/usage_mocks.dart';
+
+void main() {
+  final t0 = fixedNow;
+  final claudeUsage = buildUsage(
+    windows: [buildWindow(usedPercent: 50), buildWeeklyWindow(usedPercent: 20)],
+  );
+  final chatGptUsage = buildUsage(
+    provider: UsageProvider.chatGpt,
+    windows: [buildWindow(usedPercent: 10), buildWeeklyWindow(usedPercent: 15)],
+  );
+  final cachedClaude = buildUsage(
+    windows: [buildWindow(usedPercent: 40)],
+    fetchedAt: t0.subtract(const Duration(hours: 1)),
+  );
+  const rateLimited = RateLimitedFailure();
+
+  late MockUsageRepository claude;
+  late MockUsageRepository chatGpt;
+  late MockUsageSnapshotRepository snapshots;
+  late MockStatusBarService statusBar;
+  late StreamController<StatusBarEvent> events;
+
+  setUpAll(() {
+    registerFallbackValue(buildUsage());
+  });
+
+  setUp(() {
+    claude = MockUsageRepository();
+    chatGpt = MockUsageRepository();
+    snapshots = MockUsageSnapshotRepository();
+    statusBar = MockStatusBarService();
+    events = StreamController<StatusBarEvent>.broadcast();
+
+    when(() => claude.provider).thenReturn(UsageProvider.claude);
+    when(() => chatGpt.provider).thenReturn(UsageProvider.chatGpt);
+    when(() => claude.fetchUsage()).thenAnswer((_) async => claudeUsage);
+    when(() => chatGpt.fetchUsage()).thenAnswer((_) async => chatGptUsage);
+    when(() => snapshots.load()).thenAnswer((_) async => {});
+    when(() => snapshots.save(any())).thenAnswer((_) async {});
+    when(() => statusBar.events).thenAnswer((_) => events.stream);
+    when(() => statusBar.setTitle(any())).thenAnswer((_) async {});
+    when(() => statusBar.setPopoverHeight(any())).thenAnswer((_) async {});
+    when(() => statusBar.quit()).thenAnswer((_) async {});
+  });
+
+  tearDown(() async {
+    await events.close();
+  });
+
+  UsageCubit buildCubit({DateTime Function()? now}) {
+    return UsageCubit(
+      repositories: [claude, chatGpt],
+      snapshotRepository: snapshots,
+      statusBarService: statusBar,
+      now: now ?? () => t0,
+    );
+  }
+
+  UsageState stateWith({
+    ProviderUsageState claudeState = const ProviderUsageState(),
+    ProviderUsageState chatGptState = const ProviderUsageState(),
+  }) {
+    return UsageState(
+      providers: {
+        UsageProvider.claude: claudeState,
+        UsageProvider.chatGpt: chatGptState,
+      },
+      now: t0,
+    );
+  }
+
+  UsageCubit startInFakeTime(FakeAsync async) {
+    final cubit = buildCubit(now: () => t0.add(async.elapsed));
+    unawaited(cubit.start());
+    async.flushMicrotasks();
+    return cubit;
+  }
+
+  void closeInFakeTime(UsageCubit cubit, FakeAsync async) {
+    unawaited(cubit.close());
+    async.flushMicrotasks();
+  }
+
+  group('UsageCubit.start', () {
+    blocTest<UsageCubit, UsageState>(
+      'should show the cached snapshot first, then fetch both providers',
+      setUp: () => when(
+        () => snapshots.load(),
+      ).thenAnswer((_) async => {UsageProvider.claude: cachedClaude}),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      expect: () => [
+        stateWith(claudeState: ProviderUsageState(usage: cachedClaude)),
+        stateWith(
+          claudeState: ProviderUsageState(
+            usage: cachedClaude,
+            isFetching: true,
+            lastAttemptAt: t0,
+          ),
+        ),
+        stateWith(
+          claudeState: ProviderUsageState(
+            usage: cachedClaude,
+            isFetching: true,
+            lastAttemptAt: t0,
+          ),
+          chatGptState: ProviderUsageState(isFetching: true, lastAttemptAt: t0),
+        ),
+        stateWith(
+          claudeState: ProviderUsageState(
+            usage: claudeUsage,
+            lastAttemptAt: t0,
+            lastSuccessAt: t0,
+          ),
+          chatGptState: ProviderUsageState(isFetching: true, lastAttemptAt: t0),
+        ),
+        stateWith(
+          claudeState: ProviderUsageState(
+            usage: claudeUsage,
+            lastAttemptAt: t0,
+            lastSuccessAt: t0,
+          ),
+          chatGptState: ProviderUsageState(
+            usage: chatGptUsage,
+            lastAttemptAt: t0,
+            lastSuccessAt: t0,
+          ),
+        ),
+      ],
+      verify: (_) {
+        verifyInOrder([
+          () => snapshots.load(),
+          () => claude.fetchUsage(),
+          () => chatGpt.fetchUsage(),
+        ]);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should start empty and still fetch when the snapshot cannot be loaded',
+      setUp: () => when(
+        () => snapshots.load(),
+      ).thenThrow(const FileSystemException('fake')),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      errors: () => [isA<FileSystemException>()],
+      verify: (cubit) {
+        expect(cubit.state.of(UsageProvider.claude).usage, claudeUsage);
+        expect(cubit.state.of(UsageProvider.chatGpt).usage, chatGptUsage);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should save each successful usage to the snapshot',
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      verify: (_) {
+        verify(() => snapshots.save(claudeUsage)).called(1);
+        verify(() => snapshots.save(chatGptUsage)).called(1);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should keep the fresh data when saving the snapshot fails',
+      setUp: () => when(
+        () => snapshots.save(any()),
+      ).thenThrow(const FileSystemException('fake')),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      errors: () => [isA<FileSystemException>(), isA<FileSystemException>()],
+      verify: (cubit) {
+        expect(cubit.state.of(UsageProvider.claude).usage, claudeUsage);
+        expect(cubit.state.of(UsageProvider.claude).failure, isNull);
+      },
+    );
+
+    test('should only start once', () async {
+      // Arrange
+      final cubit = buildCubit();
+
+      // Act
+      await cubit.start();
+      await cubit.start();
+
+      // Assert
+      verify(() => snapshots.load()).called(1);
+      verify(() => claude.fetchUsage()).called(1);
+      verify(() => chatGpt.fetchUsage()).called(1);
+      await cubit.close();
+    });
+  });
+
+  group('UsageCubit failures', () {
+    final failureCases = <({String description, UsageFailure failure})>[
+      (
+        description: 'the user is not logged in',
+        failure: const NotLoggedInFailure(hint: 'Run `claude`.'),
+      ),
+      (description: 'the login expired', failure: const LoginExpiredFailure()),
+      (description: 'the network is down', failure: const NetworkFailure()),
+      (
+        description: 'the response is unexpected',
+        failure: const UnexpectedResponseFailure(
+          message: 'fake',
+          statusCode: 500,
+        ),
+      ),
+    ];
+
+    for (final testCase in failureCases) {
+      blocTest<UsageCubit, UsageState>(
+        'should keep the last data and record the failure when '
+        '${testCase.description}',
+        setUp: () {
+          when(
+            () => snapshots.load(),
+          ).thenAnswer((_) async => {UsageProvider.claude: cachedClaude});
+          when(
+            () => claude.fetchUsage(),
+          ).thenAnswer((_) async => throw testCase.failure);
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.start(),
+        verify: (cubit) {
+          final claudeState = cubit.state.of(UsageProvider.claude);
+          expect(
+            claudeState,
+            ProviderUsageState(
+              usage: cachedClaude,
+              failure: testCase.failure,
+              lastAttemptAt: t0,
+            ),
+          );
+          expect(claudeState.isStale, isTrue);
+          verifyNever(() => snapshots.save(any(that: equals(cachedClaude))));
+        },
+      );
+    }
+
+    blocTest<UsageCubit, UsageState>(
+      'should update one provider when the other one fails',
+      setUp: () => when(
+        () => claude.fetchUsage(),
+      ).thenAnswer((_) async => throw const NetworkFailure()),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      verify: (cubit) {
+        expect(
+          cubit.state.of(UsageProvider.claude).failure,
+          const NetworkFailure(),
+        );
+        expect(
+          cubit.state.of(UsageProvider.chatGpt),
+          ProviderUsageState(
+            usage: chatGptUsage,
+            lastAttemptAt: t0,
+            lastSuccessAt: t0,
+          ),
+        );
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should update one provider while the other is still fetching',
+      setUp: () => when(
+        () => chatGpt.fetchUsage(),
+      ).thenAnswer((_) => Completer<ProviderUsage>().future),
+      build: buildCubit,
+      act: (cubit) => unawaited(cubit.start()),
+      verify: (cubit) {
+        expect(cubit.state.of(UsageProvider.claude).usage, claudeUsage);
+        expect(cubit.state.of(UsageProvider.chatGpt).isFetching, isTrue);
+        expect(cubit.state.isRefreshing, isTrue);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should report an unknown error and show it as an unexpected failure',
+      setUp: () => when(
+        () => claude.fetchUsage(),
+      ).thenAnswer((_) async => throw StateError('fake')),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      errors: () => [isA<StateError>()],
+      verify: (cubit) {
+        expect(
+          cubit.state.of(UsageProvider.claude).failure,
+          UsageCubit.unexpectedFailure,
+        );
+        expect(cubit.state.of(UsageProvider.claude).isFetching, isFalse);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should clear the failure on the next success',
+      setUp: () {
+        var calls = 0;
+        when(() => claude.fetchUsage()).thenAnswer((_) async {
+          calls++;
+          if (calls == 1) throw const NetworkFailure();
+          return claudeUsage;
+        });
+      },
+      build: buildCubit,
+      act: (cubit) async {
+        await cubit.start();
+        await cubit.refresh();
+      },
+      verify: (cubit) {
+        expect(
+          cubit.state.of(UsageProvider.claude),
+          ProviderUsageState(
+            usage: claudeUsage,
+            lastAttemptAt: t0,
+            lastSuccessAt: t0,
+          ),
+        );
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should keep the last data and back off when rate limited',
+      setUp: () {
+        when(
+          () => snapshots.load(),
+        ).thenAnswer((_) async => {UsageProvider.claude: cachedClaude});
+        when(
+          () => claude.fetchUsage(),
+        ).thenAnswer((_) async => throw rateLimited);
+      },
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      verify: (cubit) {
+        final claudeState = cubit.state.of(UsageProvider.claude);
+        expect(
+          claudeState,
+          ProviderUsageState(
+            usage: cachedClaude,
+            failure: rateLimited,
+            lastAttemptAt: t0,
+            consecutiveRateLimits: 1,
+            retryAt: t0.add(const Duration(seconds: 60)),
+          ),
+        );
+        expect(claudeState.isBackingOffAt(t0), isTrue);
+      },
+    );
+  });
+
+  group('UsageCubit.refresh', () {
+    blocTest<UsageCubit, UsageState>(
+      'should fetch both providers again',
+      build: buildCubit,
+      act: (cubit) async {
+        await cubit.start();
+        await cubit.refresh();
+      },
+      verify: (_) {
+        verify(() => claude.fetchUsage()).called(2);
+        verify(() => chatGpt.fetchUsage()).called(2);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should skip a provider that is backing off after a rate limit',
+      setUp: () => when(() => claude.fetchUsage()).thenAnswer(
+        (_) async =>
+            throw const RateLimitedFailure(retryAfter: Duration(minutes: 2)),
+      ),
+      build: buildCubit,
+      act: (cubit) async {
+        await cubit.start();
+        await cubit.refresh();
+      },
+      verify: (cubit) {
+        verify(() => claude.fetchUsage()).called(1);
+        verify(() => chatGpt.fetchUsage()).called(2);
+        expect(
+          cubit.state.of(UsageProvider.claude).retryAt,
+          t0.add(const Duration(minutes: 2)),
+        );
+      },
+    );
+
+    test('should not start a second fetch while one is in flight', () async {
+      // Arrange
+      final pending = Completer<ProviderUsage>();
+      when(() => claude.fetchUsage()).thenAnswer((_) => pending.future);
+      final cubit = buildCubit(now: () => t0.add(const Duration(minutes: 10)));
+      unawaited(cubit.start());
+      await pumpEventQueue();
+
+      // Act
+      await cubit.refresh();
+      events.add(StatusBarEvent.popoverShown);
+      events.add(StatusBarEvent.systemDidWake);
+      await pumpEventQueue();
+
+      // Assert
+      verify(() => claude.fetchUsage()).called(1);
+      pending.complete(claudeUsage);
+      await pumpEventQueue();
+      expect(cubit.state.of(UsageProvider.claude).usage, claudeUsage);
+      await cubit.close();
+    });
+  });
+
+  group('UsageCubit polling', () {
+    test('should poll each provider 5 minutes after its last attempt', () {
+      fakeAsync((async) {
+        // Arrange
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+        verify(() => chatGpt.fetchUsage()).called(1);
+
+        // Act
+        async.elapse(const Duration(minutes: 4, seconds: 59));
+
+        // Assert
+        verifyNever(() => claude.fetchUsage());
+
+        // Act
+        async.elapse(const Duration(seconds: 1));
+
+        // Assert
+        verify(() => claude.fetchUsage()).called(1);
+        verify(() => chatGpt.fetchUsage()).called(1);
+
+        // Act
+        async.elapse(UsageCubit.pollInterval);
+
+        // Assert
+        verify(() => claude.fetchUsage()).called(1);
+        verify(() => chatGpt.fetchUsage()).called(1);
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should keep polling at the normal interval after a failure', () {
+      fakeAsync((async) {
+        // Arrange
+        when(
+          () => claude.fetchUsage(),
+        ).thenAnswer((_) async => throw const NetworkFailure());
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+
+        // Act
+        async.elapse(UsageCubit.pollInterval);
+
+        // Assert
+        verify(() => claude.fetchUsage()).called(1);
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should restart the poll interval after an early refresh', () {
+      fakeAsync((async) {
+        // Arrange
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+        async.elapse(const Duration(minutes: 3));
+
+        // Act
+        unawaited(cubit.refresh());
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 4));
+
+        // Assert
+        verify(() => claude.fetchUsage()).called(1);
+
+        // Act
+        async.elapse(const Duration(minutes: 1));
+
+        // Assert
+        verify(() => claude.fetchUsage()).called(1);
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should stop polling and ignore events after close', () {
+      fakeAsync((async) {
+        // Arrange
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+
+        // Act
+        closeInFakeTime(cubit, async);
+        async.elapse(const Duration(minutes: 20));
+        events.add(StatusBarEvent.popoverShown);
+        async.flushMicrotasks();
+
+        // Assert
+        verifyNever(() => claude.fetchUsage());
+        expect(cubit.isClosed, isTrue);
+      });
+    });
+  });
+
+  group('UsageCubit status bar events', () {
+    final refreshCases = [
+      (age: const Duration(seconds: 91), refreshes: true),
+      (age: const Duration(seconds: 90), refreshes: false),
+      (age: const Duration(seconds: 10), refreshes: false),
+    ];
+
+    for (final event in [
+      StatusBarEvent.popoverShown,
+      StatusBarEvent.systemDidWake,
+    ]) {
+      for (final testCase in refreshCases) {
+        test('should ${testCase.refreshes ? '' : 'not '}refresh on '
+            '${event.name} when the last attempt is '
+            '${testCase.age.inSeconds}s old', () {
+          fakeAsync((async) {
+            // Arrange
+            final cubit = startInFakeTime(async);
+            verify(() => claude.fetchUsage()).called(1);
+            verify(() => chatGpt.fetchUsage()).called(1);
+            async.elapse(testCase.age);
+
+            // Act
+            events.add(event);
+            async.flushMicrotasks();
+
+            // Assert
+            for (final repository in [claude, chatGpt]) {
+              if (testCase.refreshes) {
+                verify(() => repository.fetchUsage()).called(1);
+              } else {
+                verifyNever(() => repository.fetchUsage());
+              }
+            }
+            expect(cubit.state.now, t0.add(testCase.age));
+            closeInFakeTime(cubit, async);
+          });
+        });
+      }
+
+      test('should not refresh a provider that is backing off on '
+          '${event.name}', () {
+        fakeAsync((async) {
+          // Arrange
+          when(() => claude.fetchUsage()).thenAnswer(
+            (_) async => throw const RateLimitedFailure(
+              retryAfter: Duration(minutes: 10),
+            ),
+          );
+          final cubit = startInFakeTime(async);
+          verify(() => claude.fetchUsage()).called(1);
+          verify(() => chatGpt.fetchUsage()).called(1);
+          async.elapse(const Duration(minutes: 2));
+
+          // Act
+          events.add(event);
+          async.flushMicrotasks();
+
+          // Assert
+          verifyNever(() => claude.fetchUsage());
+          verify(() => chatGpt.fetchUsage()).called(1);
+          closeInFakeTime(cubit, async);
+        });
+      });
+    }
+
+    test(
+      'should advance the clock every minute only while the popover is shown',
+      () {
+        fakeAsync((async) {
+          // Arrange
+          final cubit = startInFakeTime(async);
+
+          // Act
+          events.add(StatusBarEvent.popoverShown);
+          async.flushMicrotasks();
+          async.elapse(const Duration(minutes: 2));
+
+          // Assert
+          expect(cubit.state.now, t0.add(const Duration(minutes: 2)));
+
+          // Act
+          events.add(StatusBarEvent.popoverClosed);
+          async.flushMicrotasks();
+          async.elapse(const Duration(minutes: 2));
+
+          // Assert
+          expect(cubit.state.now, t0.add(const Duration(minutes: 2)));
+          closeInFakeTime(cubit, async);
+        });
+      },
+    );
+  });
+
+  group('UsageCubit rate-limit backoff', () {
+    test('should wait for retryAfter when the server sends it', () {
+      fakeAsync((async) {
+        // Arrange
+        when(() => claude.fetchUsage()).thenAnswer(
+          (_) async =>
+              throw const RateLimitedFailure(retryAfter: Duration(minutes: 2)),
+        );
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+
+        // Act
+        async.elapse(const Duration(minutes: 1, seconds: 59));
+
+        // Assert
+        verifyNever(() => claude.fetchUsage());
+
+        // Act
+        async.elapse(const Duration(seconds: 1));
+
+        // Assert
+        verify(() => claude.fetchUsage()).called(1);
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should double the default delay per consecutive rate limit, '
+        'capped at 15 minutes', () {
+      fakeAsync((async) {
+        // Arrange
+        when(
+          () => claude.fetchUsage(),
+        ).thenAnswer((_) async => throw rateLimited);
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+        final expectedDelays = [
+          60,
+          120,
+          240,
+          480,
+          900,
+          900,
+        ].map((seconds) => Duration(seconds: seconds));
+
+        for (final (index, delay) in expectedDelays.indexed) {
+          // Assert
+          final claudeState = cubit.state.of(UsageProvider.claude);
+          expect(claudeState.consecutiveRateLimits, index + 1);
+          expect(claudeState.retryAt, t0.add(async.elapsed).add(delay));
+
+          // Act
+          async.elapse(delay - const Duration(seconds: 1));
+
+          // Assert
+          verifyNever(() => claude.fetchUsage());
+
+          // Act
+          async.elapse(const Duration(seconds: 1));
+
+          // Assert
+          verify(() => claude.fetchUsage()).called(1);
+        }
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should reset the backoff after a success', () {
+      fakeAsync((async) {
+        // Arrange
+        final answers = <Future<ProviderUsage> Function()>[
+          () => Future.error(rateLimited),
+          () => Future.error(rateLimited),
+          () => Future.value(claudeUsage),
+          () => Future.error(rateLimited),
+        ];
+        var call = 0;
+        when(() => claude.fetchUsage()).thenAnswer((_) => answers[call++]());
+        final cubit = startInFakeTime(async);
+        async.elapse(const Duration(seconds: 60));
+
+        // Act
+        async.elapse(const Duration(seconds: 120));
+
+        // Assert
+        expect(
+          cubit.state.of(UsageProvider.claude),
+          ProviderUsageState(
+            usage: claudeUsage,
+            lastAttemptAt: t0.add(async.elapsed),
+            lastSuccessAt: t0.add(async.elapsed),
+          ),
+        );
+
+        // Act
+        async.elapse(UsageCubit.pollInterval);
+
+        // Assert
+        final claudeState = cubit.state.of(UsageProvider.claude);
+        expect(claudeState.consecutiveRateLimits, 1);
+        expect(
+          claudeState.retryAt,
+          t0.add(async.elapsed).add(const Duration(seconds: 60)),
+        );
+        expect(claudeState.usage, claudeUsage);
+        closeInFakeTime(cubit, async);
+      });
+    });
+  });
+
+  group('UsageCubit menu bar title', () {
+    blocTest<UsageCubit, UsageState>(
+      'should set the title from each state and skip unchanged titles',
+      setUp: () => when(
+        () => snapshots.load(),
+      ).thenAnswer((_) async => {UsageProvider.claude: cachedClaude}),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      verify: (_) {
+        final titles = verify(() => statusBar.setTitle(captureAny())).captured;
+        expect(titles, [
+          'C –% · O –%',
+          'C 40% · O –%',
+          'C 50% · O –%',
+          'C 50% · O 15%',
+        ]);
+      },
+    );
+
+    blocTest<UsageCubit, UsageState>(
+      'should report a title the status bar rejects as an error',
+      setUp: () => when(
+        () => statusBar.setTitle(any()),
+      ).thenAnswer((_) async => throw PlatformException(code: 'fake')),
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      errors: () => everyElement(isA<PlatformException>()),
+      verify: (cubit) {
+        expect(cubit.state.of(UsageProvider.claude).usage, claudeUsage);
+      },
+    );
+  });
+
+  group('UsageCubit.updatePopoverHeight', () {
+    final heightCases = [
+      (contentHeight: 120.0, sentHeight: UsageCubit.minPopoverHeight),
+      (contentHeight: 350.2, sentHeight: 351.0),
+      (contentHeight: 900.0, sentHeight: UsageCubit.maxPopoverHeight),
+    ];
+
+    for (final testCase in heightCases) {
+      test('should send ${testCase.sentHeight} for content '
+          '${testCase.contentHeight} tall', () {
+        // Arrange
+        final cubit = buildCubit();
+
+        // Act
+        cubit.updatePopoverHeight(testCase.contentHeight);
+
+        // Assert
+        verify(() => statusBar.setPopoverHeight(testCase.sentHeight)).called(1);
+      });
+    }
+
+    test('should not resend an unchanged height', () {
+      // Arrange
+      final cubit = buildCubit();
+
+      // Act
+      cubit
+        ..updatePopoverHeight(300)
+        ..updatePopoverHeight(299.5)
+        ..updatePopoverHeight(300);
+
+      // Assert
+      verify(() => statusBar.setPopoverHeight(300)).called(1);
+    });
+  });
+
+  group('UsageCubit.quit', () {
+    test('should quit through the status bar', () {
+      // Arrange
+      final cubit = buildCubit();
+
+      // Act
+      cubit.quit();
+
+      // Assert
+      verify(() => statusBar.quit()).called(1);
+    });
+  });
+}

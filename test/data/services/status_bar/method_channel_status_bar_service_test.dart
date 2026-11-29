@@ -116,8 +116,9 @@ void main() {
 
   group('MethodChannelStatusBarService incoming calls', () {
     final cases = [
-      (method: 'popoverDidShow', event: PopoverEvent.shown),
-      (method: 'popoverDidClose', event: PopoverEvent.closed),
+      (method: 'popoverDidShow', event: StatusBarEvent.popoverShown),
+      (method: 'popoverDidClose', event: StatusBarEvent.popoverClosed),
+      (method: 'systemDidWake', event: StatusBarEvent.systemDidWake),
     ];
 
     for (final testCase in cases) {
@@ -125,10 +126,7 @@ void main() {
         'should emit ${testCase.event} when native sends ${testCase.method}',
         () async {
           // Arrange
-          final emitted = expectLater(
-            service.popoverEvents,
-            emits(testCase.event),
-          );
+          final emitted = expectLater(service.events, emits(testCase.event));
 
           // Act
           final reply = await sendFromNative(testCase.method);
@@ -144,8 +142,8 @@ void main() {
       'should reply not implemented and emit nothing for an unknown method',
       () async {
         // Arrange
-        final events = <PopoverEvent>[];
-        final subscription = service.popoverEvents.listen(events.add);
+        final events = <StatusBarEvent>[];
+        final subscription = service.events.listen(events.add);
         addTearDown(subscription.cancel);
 
         // Act
@@ -163,7 +161,7 @@ void main() {
       'should close the events stream and stop handling native calls',
       () async {
         // Arrange
-        final done = expectLater(service.popoverEvents, emitsDone);
+        final done = expectLater(service.events, emitsDone);
 
         // Act
         await service.dispose();

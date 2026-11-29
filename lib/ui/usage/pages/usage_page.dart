@@ -1,73 +1,125 @@
-import 'package:ai_usage_bar/data/services/status_bar/status_bar_service.dart';
+import 'package:ai_usage_bar/domain/models/usage_provider.dart';
+import 'package:ai_usage_bar/ui/core/components/size_reporter.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
+import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
+import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
+import 'package:ai_usage_bar/ui/usage/utils/usage_strings.dart';
+import 'package:ai_usage_bar/ui/usage/widgets/provider_section.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class UsagePage extends StatelessWidget {
-  const UsagePage({super.key, required this.statusBarService});
-
-  final StatusBarService statusBarService;
+  const UsagePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Material(
       type: MaterialType.transparency,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('AI usage', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.lg),
-            const _ProviderPlaceholder(name: 'Claude'),
-            const Divider(height: AppSpacing.xl),
-            const _ProviderPlaceholder(name: 'ChatGPT'),
-            const Spacer(),
-            const Divider(),
-            _Footer(onQuit: statusBarService.quit),
-          ],
+      child: SingleChildScrollView(
+        child: SizeReporter(
+          onSizeChanged: (size) =>
+              context.read<UsageCubit>().updatePopoverHeight(size.height),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: BlocBuilder<UsageCubit, UsageState>(
+              builder: (context, state) => _UsageCard(state: state),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _ProviderPlaceholder extends StatelessWidget {
-  const _ProviderPlaceholder({required this.name});
+class _UsageCard extends StatelessWidget {
+  const _UsageCard({required this.state});
 
-  final String name;
+  final UsageState state;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(name, style: theme.textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Usage coming soon',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        _CardHeader(isRefreshing: state.isRefreshing),
+        const SizedBox(height: AppSpacing.md),
+        for (final (index, provider) in UsageProvider.values.indexed) ...[
+          if (index > 0) const Divider(height: AppSpacing.xl),
+          ProviderSection(
+            provider: provider,
+            providerState: state.of(provider),
+            now: state.now,
           ),
-        ),
+        ],
+        const Divider(height: AppSpacing.xl),
+        const _Footer(),
       ],
     );
   }
 }
 
-class _Footer extends StatelessWidget {
-  const _Footer({required this.onQuit});
+class _CardHeader extends StatelessWidget {
+  const _CardHeader({required this.isRefreshing});
 
-  final VoidCallback onQuit;
+  final bool isRefreshing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            UsageStrings.title,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        _RefreshButton(isRefreshing: isRefreshing),
+      ],
+    );
+  }
+}
+
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({required this.isRefreshing});
+
+  static const _iconSize = 18.0;
+  static const _progressStrokeWidth = 2.0;
+
+  final bool isRefreshing;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: UsageStrings.refresh,
+      visualDensity: VisualDensity.compact,
+      iconSize: _iconSize,
+      onPressed: isRefreshing
+          ? null
+          : () => context.read<UsageCubit>().refresh(),
+      icon: isRefreshing
+          ? const SizedBox.square(
+              dimension: _iconSize,
+              child: CircularProgressIndicator(
+                strokeWidth: _progressStrokeWidth,
+              ),
+            )
+          : const Icon(Icons.refresh),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer();
 
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerRight,
       child: TextButton.icon(
-        onPressed: onQuit,
+        onPressed: () => context.read<UsageCubit>().quit(),
         icon: const Icon(Icons.power_settings_new),
-        label: const Text('Quit'),
+        label: const Text(UsageStrings.quit),
       ),
     );
   }

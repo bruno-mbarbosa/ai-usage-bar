@@ -5,6 +5,7 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate {
   private var statusBarController: StatusBarController?
   private var statusBarChannel: StatusBarChannel?
+  private var wakeObserver: NSObjectProtocol?
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
     let flutterViewController = FlutterViewController()
@@ -16,9 +17,10 @@ class AppDelegate: FlutterAppDelegate {
       binaryMessenger: flutterViewController.engine.binaryMessenger,
       statusBar: controller
     )
-    controller.delegate = channel
+    controller.delegate = self
     statusBarController = controller
     statusBarChannel = channel
+    observeSystemWake()
 
     flutterViewController.engine.run(withEntrypoint: nil)
   }
@@ -33,5 +35,26 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+
+  private func observeSystemWake() {
+    wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didWakeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.statusBarChannel?.sendSystemDidWake()
+    }
+  }
+}
+
+extension AppDelegate: StatusBarDelegate {
+  func statusBarPopoverDidShow(in window: NSWindow?) {
+    mainFlutterWindow = window
+    statusBarChannel?.sendPopoverDidShow()
+  }
+
+  func statusBarPopoverDidClose() {
+    statusBarChannel?.sendPopoverDidClose()
   }
 }

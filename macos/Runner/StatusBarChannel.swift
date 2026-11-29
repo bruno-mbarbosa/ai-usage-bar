@@ -11,6 +11,7 @@ final class StatusBarChannel {
     static let quit = "quit"
     static let popoverDidShow = "popoverDidShow"
     static let popoverDidClose = "popoverDidClose"
+    static let systemDidWake = "systemDidWake"
   }
 
   private enum Argument {
@@ -27,6 +28,18 @@ final class StatusBarChannel {
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result: result)
     }
+  }
+
+  func sendPopoverDidShow() {
+    channel.invokeMethod(Method.popoverDidShow, arguments: nil)
+  }
+
+  func sendPopoverDidClose() {
+    channel.invokeMethod(Method.popoverDidClose, arguments: nil)
+  }
+
+  func sendSystemDidWake() {
+    channel.invokeMethod(Method.systemDidWake, arguments: nil)
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -68,15 +81,5 @@ final class StatusBarChannel {
 
   private static func invalidArguments(_ message: String) -> FlutterError {
     return FlutterError(code: invalidArgumentsCode, message: message, details: nil)
-  }
-}
-
-extension StatusBarChannel: StatusBarDelegate {
-  func statusBarPopoverDidShow() {
-    channel.invokeMethod(Method.popoverDidShow, arguments: nil)
-  }
-
-  func statusBarPopoverDidClose() {
-    channel.invokeMethod(Method.popoverDidClose, arguments: nil)
   }
 }

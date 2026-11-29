@@ -15,13 +15,14 @@ class MethodChannelStatusBarService implements StatusBarService {
   static const _quitMethod = 'quit';
   static const _popoverDidShowMethod = 'popoverDidShow';
   static const _popoverDidCloseMethod = 'popoverDidClose';
+  static const _systemDidWakeMethod = 'systemDidWake';
   static const _titleArgument = 'title';
   static const _heightArgument = 'height';
 
-  final _popoverEvents = StreamController<PopoverEvent>.broadcast();
+  final _events = StreamController<StatusBarEvent>.broadcast();
 
   @override
-  Stream<PopoverEvent> get popoverEvents => _popoverEvents.stream;
+  Stream<StatusBarEvent> get events => _events.stream;
 
   @override
   Future<void> setTitle(String title) {
@@ -49,17 +50,18 @@ class MethodChannelStatusBarService implements StatusBarService {
 
   Future<void> dispose() {
     _channel.setMethodCallHandler(null);
-    return _popoverEvents.close();
+    return _events.close();
   }
 
   Future<void> _handleNativeCall(MethodCall call) async {
     final event = switch (call.method) {
-      _popoverDidShowMethod => PopoverEvent.shown,
-      _popoverDidCloseMethod => PopoverEvent.closed,
+      _popoverDidShowMethod => StatusBarEvent.popoverShown,
+      _popoverDidCloseMethod => StatusBarEvent.popoverClosed,
+      _systemDidWakeMethod => StatusBarEvent.systemDidWake,
       _ => throw MissingPluginException(
         'Status bar method ${call.method} is not implemented',
       ),
     };
-    _popoverEvents.add(event);
+    _events.add(event);
   }
 }

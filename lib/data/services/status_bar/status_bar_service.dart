@@ -1,7 +1,7 @@
-enum PopoverEvent { shown, closed }
+enum StatusBarEvent { popoverShown, popoverClosed, systemDidWake }
 
 abstract interface class StatusBarService {
-  Stream<PopoverEvent> get popoverEvents;
+  Stream<StatusBarEvent> get events;
 
   Future<void> setTitle(String title);
 

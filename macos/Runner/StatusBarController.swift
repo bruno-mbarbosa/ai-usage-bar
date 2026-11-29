@@ -8,7 +8,7 @@ protocol StatusBar: AnyObject {
 }
 
 protocol StatusBarDelegate: AnyObject {
-  func statusBarPopoverDidShow()
+  func statusBarPopoverDidShow(in window: NSWindow?)
   func statusBarPopoverDidClose()
 }
 
@@ -169,7 +169,7 @@ extension StatusBarController: NSPopoverDelegate {
   }
 
   func popoverDidShow(_ notification: Notification) {
-    delegate?.statusBarPopoverDidShow()
+    delegate?.statusBarPopoverDidShow(in: popover.contentViewController?.view.window)
   }
 
   func popoverDidClose(_ notification: Notification) {

@@ -1,12 +1,13 @@
-import 'package:ai_usage_bar/data/services/status_bar/status_bar_service.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_theme.dart';
+import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/pages/usage_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class AiUsageBarApp extends StatelessWidget {
-  const AiUsageBarApp({super.key, required this.statusBarService});
+  const AiUsageBarApp({super.key, required this.usageCubit});
 
-  final StatusBarService statusBarService;
+  final UsageCubit usageCubit;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +16,7 @@ class AiUsageBarApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
-      home: UsagePage(statusBarService: statusBarService),
+      home: BlocProvider.value(value: usageCubit, child: const UsagePage()),
     );
   }
 }
