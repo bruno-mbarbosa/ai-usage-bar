@@ -43,6 +43,7 @@ class UsageCubit extends Cubit<UsageState> {
 
   StreamSubscription<StatusBarEvent>? _eventsSubscription;
   Timer? _clockTimer;
+  Timer? _titleRolloverTimer;
   String? _lastTitle;
   double? _lastPopoverHeight;
   bool _started = false;
@@ -82,6 +83,7 @@ class UsageCubit extends Cubit<UsageState> {
   void onChange(Change<UsageState> change) {
     super.onChange(change);
     _syncTitle(change.nextState);
+    _scheduleTitleRollover(change.nextState);
   }
 
   @override
@@ -91,6 +93,7 @@ class UsageCubit extends Cubit<UsageState> {
     }
     _scheduledFetches.clear();
     _clockTimer?.cancel();
+    _titleRolloverTimer?.cancel();
     unawaited(_eventsSubscription?.cancel());
     return super.close();
   }
@@ -247,15 +250,40 @@ class UsageCubit extends Cubit<UsageState> {
 
   void _syncTitle(UsageState state) {
     final title = formatMenuBarTitle(
-      usageByProvider: {
-        for (final provider in UsageProvider.values)
-          provider: state.of(provider).usage,
-      },
+      usageByProvider: _usageByProvider(state),
       now: state.now,
     );
     if (title == _lastTitle) return;
     _lastTitle = title;
     _send(() => _statusBarService.setTitle(title));
+  }
+
+  void _scheduleTitleRollover(UsageState state) {
+    _titleRolloverTimer?.cancel();
+    _titleRolloverTimer = null;
+    if (isClosed) return;
+    final rolloverAt = nextMenuBarTitleRollover(
+      usageByProvider: _usageByProvider(state),
+      now: state.now,
+    );
+    if (rolloverAt == null) return;
+    final delay = rolloverAt.difference(_now());
+    _titleRolloverTimer = Timer(
+      delay.isNegative ? Duration.zero : delay,
+      _onTitleRolloverDue,
+    );
+  }
+
+  void _onTitleRolloverDue() {
+    _tick();
+    _scheduleTitleRollover(state);
+  }
+
+  static Map<UsageProvider, ProviderUsage?> _usageByProvider(UsageState state) {
+    return {
+      for (final provider in UsageProvider.values)
+        provider: state.of(provider).usage,
+    };
   }
 
   void _send(Future<void> Function() command) {

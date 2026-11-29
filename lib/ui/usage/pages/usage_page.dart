@@ -4,6 +4,7 @@ import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
 import 'package:ai_usage_bar/ui/usage/utils/usage_strings.dart';
+import 'package:ai_usage_bar/ui/usage/widgets/card_footer.dart';
 import 'package:ai_usage_bar/ui/usage/widgets/provider_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -53,7 +54,7 @@ class _UsageCard extends StatelessWidget {
           ),
         ],
         const Divider(height: AppSpacing.xl),
-        const _Footer(),
+        const CardFooter(),
       ],
     );
   }
@@ -105,22 +106,6 @@ class _RefreshButton extends StatelessWidget {
               ),
             )
           : const Icon(Icons.refresh),
-    );
-  }
-}
-
-class _Footer extends StatelessWidget {
-  const _Footer();
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: TextButton.icon(
-        onPressed: () => context.read<UsageCubit>().quit(),
-        icon: const Icon(Icons.power_settings_new),
-        label: const Text(UsageStrings.quit),
-      ),
     );
   }
 }

@@ -15,6 +15,8 @@ protocol StatusBarDelegate: AnyObject {
 final class StatusBarController: NSObject, StatusBar {
   private static let popoverWidth: CGFloat = 360
   private static let initialPopoverHeight: CGFloat = 440
+  private static let menuBarIconName = "MenuBarIcon"
+  private static let menuBarIconSize = NSSize(width: 18, height: 18)
   private static let symbolNames = ["gauge.with.dots.needle.33percent", "gauge"]
   private static let accessibilityLabel = "AI Usage Bar"
   private static let quitTitle = "Quit AI Usage Bar"
@@ -133,11 +135,22 @@ final class StatusBarController: NSObject, StatusBar {
   }
 
   private static func makeStatusImage() -> NSImage? {
-    let image = symbolNames.lazy
-      .compactMap { NSImage(systemSymbolName: $0, accessibilityDescription: accessibilityLabel) }
-      .first
+    let image = makeMenuBarIcon() ?? makeSymbolImage()
     image?.isTemplate = true
     return image
+  }
+
+  private static func makeMenuBarIcon() -> NSImage? {
+    guard let image = NSImage(named: menuBarIconName)?.copy() as? NSImage else { return nil }
+    image.size = menuBarIconSize
+    image.accessibilityDescription = accessibilityLabel
+    return image
+  }
+
+  private static func makeSymbolImage() -> NSImage? {
+    return symbolNames.lazy
+      .compactMap { NSImage(systemSymbolName: $0, accessibilityDescription: accessibilityLabel) }
+      .first
   }
 
   private static func isMenuRequest(_ event: NSEvent?) -> Bool {

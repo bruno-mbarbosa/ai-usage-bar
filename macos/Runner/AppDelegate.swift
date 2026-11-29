@@ -5,6 +5,7 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate {
   private var statusBarController: StatusBarController?
   private var statusBarChannel: StatusBarChannel?
+  private var launchAtLoginChannel: LaunchAtLoginChannel?
   private var wakeObserver: NSObjectProtocol?
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
@@ -20,6 +21,10 @@ class AppDelegate: FlutterAppDelegate {
     controller.delegate = self
     statusBarController = controller
     statusBarChannel = channel
+    launchAtLoginChannel = LaunchAtLoginChannel(
+      binaryMessenger: flutterViewController.engine.binaryMessenger,
+      launchAtLogin: MainAppLaunchAtLogin()
+    )
     observeSystemWake()
 
     flutterViewController.engine.run(withEntrypoint: nil)

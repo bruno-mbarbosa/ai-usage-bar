@@ -24,14 +24,30 @@ extension UsageWindowDisplay on UsageWindow {
 }
 
 extension ProviderUsageDisplay on ProviderUsage {
+  Iterable<UsageWindow> get mainWindows => [
+    windows.where((w) => w.kind == UsageWindowKind.session).firstOrNull,
+    windows.where((w) => w.kind == UsageWindowKind.weekly).firstOrNull,
+  ].nonNulls;
+
   double? mainUsedPercentAt(DateTime now) {
-    final mainWindows = [
-      windows.where((w) => w.kind == UsageWindowKind.session).firstOrNull,
-      windows.where((w) => w.kind == UsageWindowKind.weekly).firstOrNull,
-    ].nonNulls;
-    if (mainWindows.isEmpty) return null;
-    return mainWindows
-        .map((window) => window.displayPercentAt(now))
-        .reduce(max);
+    final main = mainWindows;
+    if (main.isEmpty) return null;
+    return main.map((window) => window.displayPercentAt(now)).reduce(max);
   }
+
+  DateTime? nextMainResetAfter(DateTime now) {
+    return earliestOf(
+      mainWindows
+          .map((window) => window.resetsAt)
+          .nonNulls
+          .where((resetsAt) => resetsAt.isAfter(now)),
+    );
+  }
+}
+
+DateTime? earliestOf(Iterable<DateTime> times) {
+  if (times.isEmpty) return null;
+  return times.reduce(
+    (earliest, time) => time.isBefore(earliest) ? time : earliest,
+  );
 }

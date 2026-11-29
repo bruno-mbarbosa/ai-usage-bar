@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="coral" gradientUnits="userSpaceOnUse" x1="207.36" y1="670.08" x2="711.36" y2="401.28">
+      <stop offset="0" stop-color="#FFB892"/>
+      <stop offset="1" stop-color="#EC5F35"/>
+    </linearGradient>
+  </defs>
+  <path d="M 211.84 670.08 A 300.16 300.16 0 0 1 688.4 427.26" fill="none" stroke="url(#coral)" stroke-linecap="round" stroke-width="58.24"/>
+</svg>

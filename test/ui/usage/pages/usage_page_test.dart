@@ -5,7 +5,10 @@ import 'package:ai_usage_bar/domain/models/usage_provider.dart';
 import 'package:ai_usage_bar/ui/core/components/size_reporter.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
+import 'package:ai_usage_bar/ui/usage/launch_at_login/bloc/launch_at_login_cubit.dart';
+import 'package:ai_usage_bar/ui/usage/launch_at_login/bloc/launch_at_login_state.dart';
 import 'package:ai_usage_bar/ui/usage/pages/usage_page.dart';
+import 'package:ai_usage_bar/ui/usage/widgets/card_footer.dart';
 import 'package:ai_usage_bar/ui/usage/widgets/provider_section.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../helpers/launch_at_login_mocks.dart';
 import '../../../helpers/pump_themed.dart';
 import '../../../helpers/usage_fixtures.dart';
 import '../../../helpers/usage_mocks.dart';
@@ -34,11 +38,16 @@ void main() {
   );
 
   late MockUsageCubit cubit;
+  late MockLaunchAtLoginCubit launchAtLoginCubit;
 
   setUp(() {
     cubit = MockUsageCubit();
+    launchAtLoginCubit = MockLaunchAtLoginCubit();
     when(() => cubit.state).thenReturn(loadedState);
     when(() => cubit.refresh()).thenAnswer((_) async {});
+    when(
+      () => launchAtLoginCubit.state,
+    ).thenReturn(const LaunchAtLoginState(status: enabledStatus));
   });
 
   Future<void> pumpPage(
@@ -47,7 +56,13 @@ void main() {
   }) {
     return pumpThemed(
       tester,
-      BlocProvider<UsageCubit>.value(value: cubit, child: const UsagePage()),
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<UsageCubit>.value(value: cubit),
+          BlocProvider<LaunchAtLoginCubit>.value(value: launchAtLoginCubit),
+        ],
+        child: const UsagePage(),
+      ),
       themeMode: themeMode,
     );
   }
@@ -58,15 +73,17 @@ void main() {
 
   group('UsagePage layout', () {
     for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('should show the header, both providers in order and Quit '
-          'in ${themeMode.name} mode', (tester) async {
+      testWidgets('should show the header, both providers in order and the '
+          'footer in ${themeMode.name} mode', (tester) async {
         // Arrange & Act
         await pumpPage(tester, themeMode: themeMode);
 
         // Assert
         expect(find.text('AI usage'), findsOneWidget);
         expect(find.byTooltip('Refresh'), findsOneWidget);
+        expect(find.byType(CardFooter), findsOneWidget);
         expect(find.text('Quit'), findsOneWidget);
+        expect(find.text('Open at login'), findsOneWidget);
         final sections = tester
             .widgetList<ProviderSection>(find.byType(ProviderSection))
             .map((section) => section.provider);

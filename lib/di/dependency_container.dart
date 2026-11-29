@@ -16,11 +16,14 @@ import 'package:ai_usage_bar/data/services/file_system/text_file_reader.dart';
 import 'package:ai_usage_bar/data/services/file_system/text_file_writer.dart';
 import 'package:ai_usage_bar/data/services/http/http_json_client.dart';
 import 'package:ai_usage_bar/data/services/keychain/keychain_reader.dart';
+import 'package:ai_usage_bar/data/services/launch_at_login/launch_at_login_service.dart';
+import 'package:ai_usage_bar/data/services/launch_at_login/method_channel_launch_at_login_service.dart';
 import 'package:ai_usage_bar/data/services/process/process_runner.dart';
 import 'package:ai_usage_bar/data/services/process/system_process_runner.dart';
 import 'package:ai_usage_bar/data/services/status_bar/method_channel_status_bar_service.dart';
 import 'package:ai_usage_bar/data/services/status_bar/status_bar_service.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
+import 'package:ai_usage_bar/ui/usage/launch_at_login/bloc/launch_at_login_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 
@@ -41,6 +44,9 @@ abstract final class DependencyContainer {
       )
       ..registerLazySingleton<StatusBarService>(
         MethodChannelStatusBarService.new,
+      )
+      ..registerLazySingleton<LaunchAtLoginService>(
+        () => const MethodChannelLaunchAtLoginService(),
       )
       ..registerLazySingleton(() => HttpJsonClient(client: sl()))
       ..registerLazySingleton(() => KeychainReader(processRunner: sl()))
@@ -83,6 +89,12 @@ abstract final class DependencyContainer {
           snapshotRepository: sl(),
           statusBarService: sl(),
           now: now,
+        ),
+      )
+      ..registerFactory(
+        () => LaunchAtLoginCubit(
+          launchAtLoginService: sl(),
+          statusBarService: sl(),
         ),
       );
   }

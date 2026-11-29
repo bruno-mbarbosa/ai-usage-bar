@@ -17,6 +17,16 @@ String formatMenuBarTitle({
   ].join(_providerSeparator);
 }
 
+DateTime? nextMenuBarTitleRollover({
+  required Map<UsageProvider, ProviderUsage?> usageByProvider,
+  required DateTime now,
+}) {
+  return earliestOf([
+    for (final usage in usageByProvider.values.nonNulls)
+      ?usage.nextMainResetAfter(now),
+  ]);
+}
+
 String _percentText(ProviderUsage? usage, DateTime now) {
   final percent = usage?.mainUsedPercentAt(now);
   if (percent == null) return _missingPercent;

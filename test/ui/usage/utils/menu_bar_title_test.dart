@@ -127,4 +127,86 @@ void main() {
       });
     }
   });
+
+  group('nextMenuBarTitleRollover', () {
+    final soon = now.add(const Duration(minutes: 30));
+    final later = now.add(const Duration(hours: 3));
+    final cases =
+        <
+          ({
+            String description,
+            ProviderUsage? claude,
+            ProviderUsage? chatGpt,
+            DateTime? expected,
+          })
+        >[
+          (
+            description: 'nothing without data',
+            claude: null,
+            chatGpt: null,
+            expected: null,
+          ),
+          (
+            description: 'nothing without reset times',
+            claude: claudeWith([buildWindow(), buildWeeklyWindow()]),
+            chatGpt: null,
+            expected: null,
+          ),
+          (
+            description: 'nothing when every reset has passed',
+            claude: claudeWith([buildWindow(resetsAt: past)]),
+            chatGpt: chatGptWith([buildWeeklyWindow(resetsAt: now)]),
+            expected: null,
+          ),
+          (
+            description: 'the earliest future reset of one provider',
+            claude: claudeWith([
+              buildWindow(resetsAt: later),
+              buildWeeklyWindow(resetsAt: soon),
+            ]),
+            chatGpt: null,
+            expected: soon,
+          ),
+          (
+            description: 'the earliest future reset across providers',
+            claude: claudeWith([buildWindow(resetsAt: later)]),
+            chatGpt: chatGptWith([
+              buildWindow(resetsAt: past),
+              buildWeeklyWindow(resetsAt: soon),
+            ]),
+            expected: soon,
+          ),
+          (
+            description: 'only the first session and weekly windows',
+            claude: claudeWith([
+              buildWindow(resetsAt: later),
+              buildWeeklyWindow(resetsAt: future),
+              buildWeeklyWindow(label: 'Weekly · Opus', resetsAt: soon),
+              buildWindow(
+                id: 'other',
+                kind: UsageWindowKind.other,
+                resetsAt: soon,
+              ),
+            ]),
+            chatGpt: null,
+            expected: future,
+          ),
+        ];
+
+    for (final testCase in cases) {
+      test('should return ${testCase.description}', () {
+        // Act
+        final rollover = nextMenuBarTitleRollover(
+          usageByProvider: {
+            UsageProvider.claude: testCase.claude,
+            UsageProvider.chatGpt: testCase.chatGpt,
+          },
+          now: now,
+        );
+
+        // Assert
+        expect(rollover, testCase.expected);
+      });
+    }
+  });
 }

@@ -5,6 +5,7 @@ import 'package:ai_usage_bar/data/services/status_bar/status_bar_service.dart';
 import 'package:ai_usage_bar/domain/models/provider_usage.dart';
 import 'package:ai_usage_bar/domain/models/usage_failure.dart';
 import 'package:ai_usage_bar/domain/models/usage_provider.dart';
+import 'package:ai_usage_bar/domain/models/usage_window.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
 import 'package:bloc_test/bloc_test.dart';
@@ -748,6 +749,236 @@ void main() {
         expect(cubit.state.of(UsageProvider.claude).usage, claudeUsage);
       },
     );
+  });
+
+  group('UsageCubit menu bar title rollover', () {
+    const claudeSessionReset = Duration(minutes: 2, seconds: 30);
+    const chatGptSessionReset = Duration(minutes: 4);
+    final claudeResetting = buildUsage(
+      windows: [
+        buildWindow(usedPercent: 50, resetsAt: t0.add(claudeSessionReset)),
+        buildWeeklyWindow(
+          usedPercent: 20,
+          resetsAt: t0.add(const Duration(days: 3)),
+        ),
+      ],
+    );
+    final chatGptResetting = buildUsage(
+      provider: UsageProvider.chatGpt,
+      windows: [
+        buildWindow(usedPercent: 40, resetsAt: t0.add(chatGptSessionReset)),
+        buildWeeklyWindow(
+          usedPercent: 15,
+          resetsAt: t0.add(const Duration(days: 6)),
+        ),
+      ],
+    );
+    const pollTimers = 2;
+
+    List<Object?> sentTitles() {
+      return verify(() => statusBar.setTitle(captureAny())).captured;
+    }
+
+    void answerWithResettingUsage() {
+      when(() => claude.fetchUsage()).thenAnswer((_) async => claudeResetting);
+      when(
+        () => chatGpt.fetchUsage(),
+      ).thenAnswer((_) async => chatGptResetting);
+    }
+
+    test('should roll the title over exactly at each main-window reset '
+        'without fetching', () {
+      fakeAsync((async) {
+        // Arrange
+        answerWithResettingUsage();
+        final cubit = startInFakeTime(async);
+        verify(() => claude.fetchUsage()).called(1);
+        verify(() => chatGpt.fetchUsage()).called(1);
+        expect(sentTitles().last, 'C 50% · O 40%');
+
+        // Act
+        async.elapse(claudeSessionReset - const Duration(seconds: 1));
+
+        // Assert
+        verifyNever(() => statusBar.setTitle(any()));
+
+        // Act
+        async.elapse(const Duration(seconds: 1));
+
+        // Assert
+        expect(sentTitles(), ['C 20% · O 40%']);
+        expect(cubit.state.now, t0.add(claudeSessionReset));
+
+        // Act
+        async.elapse(
+          chatGptSessionReset - claudeSessionReset - const Duration(seconds: 1),
+        );
+
+        // Assert
+        verifyNever(() => statusBar.setTitle(any()));
+
+        // Act
+        async.elapse(const Duration(seconds: 1));
+
+        // Assert
+        expect(sentTitles(), ['C 20% · O 15%']);
+        expect(cubit.state.now, t0.add(chatGptSessionReset));
+        verifyNever(() => claude.fetchUsage());
+        verifyNever(() => chatGpt.fetchUsage());
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    final noRolloverCases = <({String description, ProviderUsage usage})>[
+      (
+        description: 'only scoped or other windows reset soon',
+        usage: buildUsage(
+          windows: [
+            buildWindow(
+              usedPercent: 50,
+              resetsAt: t0.add(const Duration(days: 1)),
+            ),
+            buildWeeklyWindow(
+              usedPercent: 20,
+              resetsAt: t0.add(const Duration(days: 3)),
+            ),
+            buildWeeklyWindow(
+              usedPercent: 90,
+              label: 'Weekly · Opus',
+              resetsAt: t0.add(const Duration(minutes: 2)),
+            ),
+            buildWindow(
+              id: 'other',
+              kind: UsageWindowKind.other,
+              usedPercent: 70,
+              resetsAt: t0.add(const Duration(minutes: 3)),
+            ),
+          ],
+        ),
+      ),
+      (
+        description: 'nothing resets in the future',
+        usage: buildUsage(
+          windows: [
+            buildWindow(
+              usedPercent: 50,
+              resetsAt: t0.subtract(const Duration(hours: 1)),
+            ),
+            buildWeeklyWindow(usedPercent: 20),
+          ],
+        ),
+      ),
+    ];
+
+    for (final testCase in noRolloverCases) {
+      test('should not roll the title over before the next poll when '
+          '${testCase.description}', () {
+        fakeAsync((async) {
+          // Arrange
+          when(
+            () => claude.fetchUsage(),
+          ).thenAnswer((_) async => testCase.usage);
+          final cubit = startInFakeTime(async);
+          sentTitles();
+
+          // Act
+          async.elapse(UsageCubit.pollInterval - const Duration(seconds: 1));
+
+          // Assert
+          expect(cubit.state.now, t0);
+          verifyNever(() => statusBar.setTitle(any()));
+          closeInFakeTime(cubit, async);
+        });
+      });
+    }
+
+    test('should not keep a rollover timer when nothing resets in the '
+        'future', () {
+      fakeAsync((async) {
+        // Arrange & Act
+        final cubit = startInFakeTime(async);
+
+        // Assert
+        expect(async.pendingTimers, hasLength(pollTimers));
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should keep a single rollover timer across state changes', () {
+      fakeAsync((async) {
+        // Arrange
+        answerWithResettingUsage();
+        final cubit = startInFakeTime(async);
+        expect(async.pendingTimers, hasLength(pollTimers + 1));
+
+        // Act
+        unawaited(cubit.refresh());
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 1));
+        unawaited(cubit.refresh());
+        async.flushMicrotasks();
+
+        // Assert
+        expect(async.pendingTimers, hasLength(pollTimers + 1));
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should reschedule from the wall clock after the system wakes', () {
+      fakeAsync((async) {
+        // Arrange
+        answerWithResettingUsage();
+        var sleptFor = Duration.zero;
+        final cubit = buildCubit(now: () => t0.add(async.elapsed + sleptFor));
+        unawaited(cubit.start());
+        async.flushMicrotasks();
+        sentTitles();
+
+        // Act
+        sleptFor = const Duration(minutes: 3);
+        events.add(StatusBarEvent.systemDidWake);
+        async.flushMicrotasks();
+
+        // Assert
+        expect(sentTitles(), ['C 20% · O 40%']);
+
+        // Act
+        async.elapse(
+          chatGptSessionReset - sleptFor - const Duration(seconds: 1),
+        );
+
+        // Assert
+        verifyNever(() => statusBar.setTitle(any()));
+
+        // Act
+        async.elapse(const Duration(seconds: 1));
+
+        // Assert
+        expect(sentTitles(), ['C 20% · O 15%']);
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should cancel the rollover timer on close', () {
+      fakeAsync((async) {
+        // Arrange
+        answerWithResettingUsage();
+        final cubit = startInFakeTime(async);
+        sentTitles();
+
+        // Act
+        closeInFakeTime(cubit, async);
+
+        // Assert
+        expect(async.pendingTimers, isEmpty);
+
+        // Act
+        async.elapse(chatGptSessionReset);
+
+        // Assert
+        verifyNever(() => statusBar.setTitle(any()));
+      });
+    });
   });
 
   group('UsageCubit.updatePopoverHeight', () {
