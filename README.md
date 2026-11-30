@@ -145,3 +145,7 @@ The `design/` folder holds the source artwork: `app-icon.svg` (the logo) and
 first title arrives). The app icon itself is
 the Icon Composer document `macos/Runner/AppIcon.icon`; open it in Icon
 Composer to adjust its Liquid Glass look.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
