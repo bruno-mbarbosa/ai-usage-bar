@@ -8,6 +8,7 @@ import 'package:ai_usage_bar/domain/models/usage_provider.dart';
 import 'package:ai_usage_bar/domain/models/usage_window.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
+import 'package:ai_usage_bar/ui/usage/utils/duration_text.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
@@ -631,33 +632,280 @@ void main() {
         });
       });
     }
+  });
 
-    test(
-      'should advance the clock every minute only while the popover is shown',
-      () {
-        fakeAsync((async) {
-          // Arrange
-          final cubit = startInFakeTime(async);
+  group('UsageCubit card clock', () {
+    const fetchDuration = Duration(seconds: 1);
+    const pollTimers = 2;
+    const margin = UsageCubit.clockTickMargin;
 
-          // Act
-          events.add(StatusBarEvent.popoverWillShow);
-          async.flushMicrotasks();
-          async.elapse(const Duration(minutes: 2));
+    String? updatedText(UsageCubit cubit) {
+      final state = cubit.state;
+      final usage = state.of(UsageProvider.claude).usage;
+      if (usage == null) return null;
+      return formatElapsed(state.now.difference(usage.fetchedAt));
+    }
 
-          // Assert
-          expect(cubit.state.now, t0.add(const Duration(minutes: 2)));
+    void answerAfterFetchDuration(FakeAsync async) {
+      for (final (repository, provider) in [
+        (claude, UsageProvider.claude),
+        (chatGpt, UsageProvider.chatGpt),
+      ]) {
+        when(() => repository.fetchUsage()).thenAnswer(
+          (_) => Future.delayed(
+            fetchDuration,
+            () => buildUsage(
+              provider: provider,
+              fetchedAt: t0.add(async.elapsed),
+            ),
+          ),
+        );
+      }
+    }
 
-          // Act
-          events.add(StatusBarEvent.popoverClosed);
-          async.flushMicrotasks();
-          async.elapse(const Duration(minutes: 2));
+    void openCard(FakeAsync async) {
+      events
+        ..add(StatusBarEvent.popoverWillShow)
+        ..add(StatusBarEvent.popoverShown);
+      async.flushMicrotasks();
+    }
 
-          // Assert
-          expect(cubit.state.now, t0.add(const Duration(minutes: 2)));
-          closeInFakeTime(cubit, async);
+    void closeCard(FakeAsync async) {
+      events.add(StatusBarEvent.popoverClosed);
+      async.flushMicrotasks();
+    }
+
+    test('should show "1m ago" one minute after the fetch, not two', () {
+      fakeAsync((async) {
+        // Arrange
+        answerAfterFetchDuration(async);
+        final cubit = startInFakeTime(async);
+        openCard(async);
+        async.elapse(fetchDuration);
+        final fetchedAt = t0.add(fetchDuration);
+        expect(updatedText(cubit), 'just now');
+
+        // Act
+        async.elapse(const Duration(minutes: 1));
+
+        // Assert
+        expect(cubit.state.now, fetchedAt);
+        expect(updatedText(cubit), 'just now');
+
+        // Act
+        async.elapse(margin);
+
+        // Assert
+        expect(
+          cubit.state.now,
+          fetchedAt.add(const Duration(minutes: 1)).add(margin),
+        );
+        expect(updatedText(cubit), '1m ago');
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should tick right after each label and countdown change', () {
+      fakeAsync((async) {
+        // Arrange
+        final resetsAt = t0.add(
+          const Duration(hours: 3, minutes: 12, seconds: 30),
+        );
+        when(() => claude.fetchUsage()).thenAnswer(
+          (_) async => buildUsage(windows: [buildWindow(resetsAt: resetsAt)]),
+        );
+        final cubit = startInFakeTime(async);
+        expect(formatCountdown(resetsAt.difference(cubit.state.now)), '3h 13m');
+        final shown = <({Duration at, String updated, String resetsIn})>[];
+        final subscription = cubit.stream.listen(
+          (state) => shown.add((
+            at: state.now.difference(t0),
+            updated: formatElapsed(state.now.difference(t0)),
+            resetsIn: formatCountdown(resetsAt.difference(state.now)),
+          )),
+        );
+        openCard(async);
+
+        // Act
+        async.elapse(const Duration(minutes: 2));
+
+        // Assert
+        expect(shown, [
+          (
+            at: const Duration(seconds: 29, microseconds: 1) + margin,
+            updated: 'just now',
+            resetsIn: '3h 12m',
+          ),
+          (
+            at: const Duration(minutes: 1) + margin,
+            updated: '1m ago',
+            resetsIn: '3h 12m',
+          ),
+          (
+            at:
+                const Duration(minutes: 1, seconds: 29, microseconds: 1) +
+                margin,
+            updated: '1m ago',
+            resetsIn: '3h 11m',
+          ),
+        ]);
+        unawaited(subscription.cancel());
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should restart the "Updated" label from a refresh while open', () {
+      fakeAsync((async) {
+        // Arrange
+        answerAfterFetchDuration(async);
+        final cubit = startInFakeTime(async);
+        openCard(async);
+        async.elapse(const Duration(seconds: 30));
+        unawaited(cubit.refresh());
+        async.elapse(fetchDuration);
+        final refreshedAt = t0.add(async.elapsed);
+
+        // Act
+        async.elapse(const Duration(seconds: 30) + margin);
+
+        // Assert
+        expect(cubit.state.now, refreshedAt);
+        expect(updatedText(cubit), 'just now');
+
+        // Act
+        async.elapse(const Duration(seconds: 30));
+
+        // Assert
+        expect(
+          cubit.state.now,
+          refreshedAt.add(const Duration(minutes: 1)).add(margin),
+        );
+        expect(updatedText(cubit), '1m ago');
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should keep one clock timer and tick at most once per displayed '
+        'time per minute while open', () {
+      fakeAsync((async) {
+        // Arrange
+        const openFor = Duration(minutes: 10);
+        const minuteGranularTimes = 4;
+        const rolloverTimers = 1;
+        when(() => claude.fetchUsage()).thenAnswer(
+          (_) async => buildUsage(
+            windows: [
+              buildWindow(
+                resetsAt: t0.add(
+                  const Duration(hours: 2, minutes: 30, seconds: 20),
+                ),
+              ),
+              buildWeeklyWindow(
+                resetsAt: t0.add(
+                  const Duration(days: 3, hours: 4, minutes: 30),
+                ),
+              ),
+            ],
+          ),
+        );
+        when(() => chatGpt.fetchUsage()).thenAnswer(
+          (_) async => buildUsage(
+            provider: UsageProvider.chatGpt,
+            windows: [
+              buildWindow(
+                resetsAt: t0.add(const Duration(hours: 4, seconds: 40)),
+              ),
+              buildWeeklyWindow(
+                resetsAt: t0.add(
+                  const Duration(days: 6, hours: 12, minutes: 30),
+                ),
+              ),
+            ],
+          ),
+        );
+        final cubit = startInFakeTime(async);
+        var previous = cubit.state;
+        var clockTicks = 0;
+        final subscription = cubit.stream.listen((state) {
+          if (identical(state.providers, previous.providers)) clockTicks++;
+          previous = state;
         });
-      },
-    );
+
+        // Act
+        openCard(async);
+        async.elapse(openFor);
+
+        // Assert
+        expect(
+          clockTicks,
+          inInclusiveRange(
+            openFor.inMinutes,
+            minuteGranularTimes * openFor.inMinutes,
+          ),
+        );
+        expect(async.pendingTimers, hasLength(pollTimers + rolloverTimers + 1));
+        unawaited(subscription.cancel());
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should not keep a clock timer or emit before the card opens', () {
+      fakeAsync((async) {
+        // Arrange
+        final cubit = startInFakeTime(async);
+        final emitted = <UsageState>[];
+        final subscription = cubit.stream.listen(emitted.add);
+
+        // Act
+        async.elapse(UsageCubit.pollInterval - const Duration(seconds: 1));
+
+        // Assert
+        expect(emitted, isEmpty);
+        expect(async.pendingTimers, hasLength(pollTimers));
+        unawaited(subscription.cancel());
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should stop the clock when the card closes', () {
+      fakeAsync((async) {
+        // Arrange
+        final cubit = startInFakeTime(async);
+        openCard(async);
+        async.elapse(const Duration(minutes: 2) + margin);
+        expect(updatedText(cubit), '2m ago');
+        final emitted = <UsageState>[];
+        final subscription = cubit.stream.listen(emitted.add);
+
+        // Act
+        closeCard(async);
+        async.elapse(
+          UsageCubit.pollInterval - async.elapsed - const Duration(seconds: 1),
+        );
+
+        // Assert
+        expect(emitted, isEmpty);
+        expect(async.pendingTimers, hasLength(pollTimers));
+        unawaited(subscription.cancel());
+        closeInFakeTime(cubit, async);
+      });
+    });
+
+    test('should cancel the clock on close', () {
+      fakeAsync((async) {
+        // Arrange
+        final cubit = startInFakeTime(async);
+        openCard(async);
+        async.elapse(const Duration(minutes: 1) + margin);
+        expect(updatedText(cubit), '1m ago');
+
+        // Act
+        closeInFakeTime(cubit, async);
+
+        // Assert
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
   });
 
   group('UsageCubit rate-limit backoff', () {

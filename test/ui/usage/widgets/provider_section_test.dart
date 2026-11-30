@@ -73,7 +73,7 @@ void main() {
   });
 
   group('ProviderSection data', () {
-    testWidgets('should show the plan, email, update time and windows', (
+    testWidgets('should show the plan, masked email, update time and windows', (
       tester,
     ) async {
       // Arrange & Act
@@ -81,7 +81,8 @@ void main() {
 
       // Assert
       expect(find.text('Claude'), findsOneWidget);
-      expect(find.text('Max · 20x · user@example.com'), findsOneWidget);
+      expect(find.text('Max · 20x · us•••@example.com'), findsOneWidget);
+      expect(find.textContaining('user@example.com'), findsNothing);
       expect(find.text('Updated 2m ago'), findsOneWidget);
       expect(windowRowFinder, findsNWidgets(2));
       expect(find.text('32% used'), findsOneWidget);
@@ -137,6 +138,25 @@ void main() {
       // Assert
       expect(find.text('Plus'), findsOneWidget);
       expect(find.text('Updated just now'), findsOneWidget);
+    });
+
+    testWidgets('should show only the masked email when there is no plan', (
+      tester,
+    ) async {
+      // Arrange & Act
+      await pumpSection(
+        tester,
+        ProviderUsageState(
+          usage: buildUsage(
+            accountEmail: 'jane.doe@example.com',
+            fetchedAt: now,
+          ),
+          lastSuccessAt: now,
+        ),
+      );
+
+      // Assert
+      expect(find.text('ja•••@example.com'), findsOneWidget);
     });
 
     testWidgets('should mark a reached limit', (tester) async {

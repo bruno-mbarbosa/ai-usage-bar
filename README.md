@@ -8,11 +8,12 @@ email, every usage window the provider reports (5-hour session, weekly, and
 any model-specific weekly limits) with a usage bar, the percentage used and
 the time until it resets, when the data was last updated, and a short message
 when something is wrong (not logged in, login expired, offline, rate limited).
-The card also has a refresh button, an "Open at login" switch and Quit.
+The card also has a refresh button, an "Open at Login" switch and
+"Quit AI Usage Bar" (⌘Q).
 
 ## Requirements
 
-- macOS 12 or later. "Open at login" needs macOS 13 or later.
+- macOS 12 or later. "Open at Login" needs macOS 13 or later.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) logged in with
   a Claude Pro or Max plan (run `claude` once and log in).
 - [Codex CLI](https://github.com/openai/codex) logged in with your ChatGPT
@@ -93,7 +94,7 @@ After upgrading to a Flutter version with the fix, delete the line
 `macos/Runner.xcodeproj/project.pbxproj` (in Xcode: Runner target → Build
 Settings → Excluded Architectures → Release) to build a universal app again.
 
-Then open the card and turn on "Open at login". Install to `/Applications`
+Then open the card and turn on "Open at Login". Install to `/Applications`
 first: macOS registers the login item for the copy of the app that turns it
 on, so enabling it from the build folder would register that path instead.
 If macOS needs your approval, the card says so and has a button that opens
@@ -105,8 +106,9 @@ Keychain item Claude Code created.
 
 ## Uninstall
 
-1. Turn off "Open at login" in the card.
-2. Quit the app (Quit in the card, or right-click the menu bar item).
+1. Turn off "Open at Login" in the card.
+2. Quit the app ("Quit AI Usage Bar" in the card, or right-click the menu bar
+   item).
 3. Delete `/Applications/AI Usage Bar.app`.
 4. Delete `~/Library/Application Support/com.brunobarbosa.aiUsageBar`.
 
@@ -120,16 +122,17 @@ flutter analyze
 
 Architecture, from the outside in:
 
-- **Native shell** (`macos/Runner/`): `AppDelegate` hosts the Flutter view in an
-  `NSPopover` under an `NSStatusItem` (`StatusBarController`), forwards
-  popover and wake events, and registers the login item with `SMAppService`.
+- **Native shell** (`macos/Runner/`): `AppDelegate` hosts the Flutter view in a
+  borderless, arrowless `NSPanel` (`CardPanel`, shown by `CardPanelController`)
+  under an `NSStatusItem` (`StatusBarController`), forwards card and wake
+  events, and registers the login item with `SMAppService`.
 - **Platform channels:** `ai_usage_bar/status_bar` (title, popover height, quit,
   events) and `ai_usage_bar/launch_at_login` (status, enable, open Login
   Items), wrapped by services in `lib/data/services/status_bar/` and
   `lib/data/services/launch_at_login/`.
 - **Cubits** (`lib/ui/usage/`): `UsageCubit` owns the refresh policy, backoff,
   snapshot cache and menu bar title; `LaunchAtLoginCubit` owns the "Open at
-  login" switch.
+  Login" switch.
 - **Repositories** (`lib/data/repositories/`): one per provider, turning API
   responses into domain models (`lib/domain/models/`), plus the snapshot cache.
 - **Services** (`lib/data/services/`): HTTP, Keychain, credential files and the
@@ -138,6 +141,7 @@ Architecture, from the outside in:
 Dependencies are wired with `get_it` in `lib/di/dependency_container.dart`.
 
 The `design/` folder holds the source artwork: `app-icon.svg` (the logo) and
-`menubar-icon.svg` (the 18 pt menu bar template icon). The app icon itself is
+`menubar-icon.svg` (the 18 pt menu bar template icon, shown only until the
+first title arrives). The app icon itself is
 the Icon Composer document `macos/Runner/AppIcon.icon`; open it in Icon
 Composer to adjust its Liquid Glass look.

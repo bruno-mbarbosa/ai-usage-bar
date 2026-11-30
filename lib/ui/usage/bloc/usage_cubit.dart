@@ -7,6 +7,7 @@ import 'package:ai_usage_bar/domain/models/provider_usage.dart';
 import 'package:ai_usage_bar/domain/models/usage_failure.dart';
 import 'package:ai_usage_bar/domain/models/usage_provider.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
+import 'package:ai_usage_bar/ui/usage/utils/card_clock.dart';
 import 'package:ai_usage_bar/ui/usage/utils/menu_bar_title.dart';
 import 'package:ai_usage_bar/ui/usage/utils/rate_limit_backoff.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,7 +29,8 @@ class UsageCubit extends Cubit<UsageState> {
 
   static const pollInterval = Duration(minutes: 5);
   static const refreshOnShowAfter = Duration(seconds: 90);
-  static const clockTickInterval = Duration(minutes: 1);
+  static const clockTickMargin = Duration(milliseconds: 100);
+  static const minClockTickDelay = Duration(seconds: 1);
   static const minPopoverHeight = 200.0;
   static const maxPopoverHeight = 720.0;
   static const unexpectedFailure = UnexpectedResponseFailure(
@@ -47,6 +49,7 @@ class UsageCubit extends Cubit<UsageState> {
   String? _lastTitle;
   double? _lastPopoverHeight;
   bool _started = false;
+  bool _isCardOpen = false;
 
   Future<void> start() async {
     if (_started) return;
@@ -84,6 +87,7 @@ class UsageCubit extends Cubit<UsageState> {
     super.onChange(change);
     _syncTitle(change.nextState);
     _scheduleTitleRollover(change.nextState);
+    _scheduleClockTick(change.nextState);
   }
 
   @override
@@ -101,21 +105,41 @@ class UsageCubit extends Cubit<UsageState> {
   void _onStatusBarEvent(StatusBarEvent event) {
     switch (event) {
       case StatusBarEvent.popoverWillShow:
-        _startClock();
-        _tick();
+        _isCardOpen = true;
+        _advanceClock();
       case StatusBarEvent.popoverShown:
         _refreshOutdated();
       case StatusBarEvent.popoverClosed:
-        _clockTimer?.cancel();
+        _isCardOpen = false;
+        _cancelClockTick();
       case StatusBarEvent.systemDidWake:
         _tick();
         _refreshOutdated();
     }
   }
 
-  void _startClock() {
+  void _advanceClock() {
+    _cancelClockTick();
+    _tick();
+    if (_clockTimer == null) _scheduleClockTick(state);
+  }
+
+  void _scheduleClockTick(UsageState state) {
+    _cancelClockTick();
+    if (!_isCardOpen || isClosed) return;
+    final changeAt = nextCardTextChange(state);
+    if (changeAt == null) return;
+    _clockTimer = Timer(_clockTickDelayUntil(changeAt), _advanceClock);
+  }
+
+  Duration _clockTickDelayUntil(DateTime changeAt) {
+    final delay = changeAt.difference(_now()) + clockTickMargin;
+    return delay < minClockTickDelay ? minClockTickDelay : delay;
+  }
+
+  void _cancelClockTick() {
     _clockTimer?.cancel();
-    _clockTimer = Timer.periodic(clockTickInterval, (_) => _tick());
+    _clockTimer = null;
   }
 
   void _tick() {

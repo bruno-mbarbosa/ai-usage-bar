@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:ai_usage_bar/domain/models/usage_failure.dart';
 import 'package:ai_usage_bar/domain/models/usage_provider.dart';
+import 'package:ai_usage_bar/ui/core/components/menu_row.dart';
 import 'package:ai_usage_bar/ui/core/components/size_reporter.dart';
+import 'package:ai_usage_bar/ui/core/components/toolbar_button.dart';
+import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
 import 'package:ai_usage_bar/ui/usage/launch_at_login/bloc/launch_at_login_cubit.dart';
@@ -22,6 +25,9 @@ import '../../../helpers/usage_fixtures.dart';
 import '../../../helpers/usage_mocks.dart';
 
 void main() {
+  const quitLabel = 'Quit AI Usage Bar';
+  const openAtLoginLabel = 'Open at Login';
+
   final now = fixedNow;
   final loadedState = UsageState(
     providers: {
@@ -81,9 +87,10 @@ void main() {
         // Assert
         expect(find.text('AI usage'), findsOneWidget);
         expect(find.byTooltip('Refresh'), findsOneWidget);
+        expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
         expect(find.byType(CardFooter), findsOneWidget);
-        expect(find.text('Quit'), findsOneWidget);
-        expect(find.text('Open at login'), findsOneWidget);
+        expect(find.text(quitLabel), findsOneWidget);
+        expect(find.text(openAtLoginLabel), findsOneWidget);
         final sections = tester
             .widgetList<ProviderSection>(find.byType(ProviderSection))
             .map((section) => section.provider);
@@ -91,6 +98,41 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('should line the footer labels up with the card content and '
+        'extend the row highlight past them', (tester) async {
+      // Arrange & Act
+      await pumpPage(tester);
+
+      // Assert
+      final contentLeft = tester.getTopLeft(find.text('AI usage')).dx;
+      final contentRight = tester.getTopRight(find.byType(ToolbarButton)).dx;
+      expect(contentLeft, AppSpacing.lg);
+      expect(contentRight, popoverTestSize.width - AppSpacing.lg);
+      for (final label in [openAtLoginLabel, quitLabel]) {
+        expect(tester.getTopLeft(find.text(label)).dx, contentLeft);
+      }
+      for (final row in [find.byType(MenuToggleRow), find.byType(MenuRow)]) {
+        expect(tester.getTopLeft(row).dx, contentLeft - MenuRow.labelInset);
+        expect(tester.getTopRight(row).dx, contentRight + MenuRow.labelInset);
+      }
+    });
+
+    testWidgets('should show no ink ripple anywhere on the card', (
+      tester,
+    ) async {
+      // Arrange & Act
+      await pumpPage(tester);
+
+      // Assert
+      expect(
+        find.descendant(
+          of: find.byType(UsagePage),
+          matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+        ),
+        findsNothing,
+      );
+    });
 
     testWidgets('should show loading skeletons before any data', (
       tester,
@@ -140,7 +182,7 @@ void main() {
 
       // Assert
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.byIcon(Icons.refresh), findsNothing);
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
       verifyNever(() => cubit.refresh());
     });
 
@@ -149,7 +191,7 @@ void main() {
       await pumpPage(tester);
 
       // Act
-      await tester.tap(find.text('Quit'));
+      await tester.tap(find.text(quitLabel));
       await tester.pump();
 
       // Assert

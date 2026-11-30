@@ -2,20 +2,12 @@ import Cocoa
 
 protocol StatusBar: AnyObject {
   func setTitle(_ title: String)
-  func setPopoverHeight(_ height: CGFloat)
-  func closePopover()
+  func setCardHeight(_ height: CGFloat)
+  func closeCard()
   func quit()
 }
 
-protocol StatusBarDelegate: AnyObject {
-  func statusBarPopoverWillShow()
-  func statusBarPopoverDidShow(in window: NSWindow?)
-  func statusBarPopoverDidClose()
-}
-
 final class StatusBarController: NSObject, StatusBar {
-  private static let popoverWidth: CGFloat = 360
-  private static let initialPopoverHeight: CGFloat = 440
   private static let menuBarIconName = "MenuBarIcon"
   private static let menuBarIconSize = NSSize(width: 18, height: 18)
   private static let symbolNames = ["gauge.with.dots.needle.33percent", "gauge"]
@@ -23,39 +15,43 @@ final class StatusBarController: NSObject, StatusBar {
   private static let quitTitle = "Quit AI Usage Bar"
   private static let quitKeyEquivalent = "q"
 
-  weak var delegate: StatusBarDelegate?
-
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-  private let popover = NSPopover()
+  private let card: CardPanelController
   private let quitMenu = NSMenu()
   private var quitShortcutMonitor: Any?
+  private var pressMonitor: Any?
+  private var wasCardVisibleAtPress = false
 
-  init(contentViewController: NSViewController) {
+  init(card: CardPanelController) {
+    self.card = card
     super.init()
     configureButton()
-    configurePopover(contentViewController: contentViewController)
     configureQuitMenu()
     installQuitShortcut()
+    installPressMonitor()
   }
 
   deinit {
-    if let quitShortcutMonitor {
-      NSEvent.removeMonitor(quitShortcutMonitor)
+    for monitor in [quitShortcutMonitor, pressMonitor].compactMap({ $0 }) {
+      NSEvent.removeMonitor(monitor)
     }
     NSStatusBar.system.removeStatusItem(statusItem)
   }
 
+  // The gauge only stands in for the title until Flutter sends one, so the item
+  // is never empty and can always be clicked.
   func setTitle(_ title: String) {
-    statusItem.button?.title = title
+    guard let button = statusItem.button else { return }
+    button.title = title
+    button.image = title.isEmpty ? Self.makeStatusImage() : nil
   }
 
-  func setPopoverHeight(_ height: CGFloat) {
-    popover.contentSize = NSSize(width: Self.popoverWidth, height: height)
+  func setCardHeight(_ height: CGFloat) {
+    card.setHeight(height)
   }
 
-  func closePopover() {
-    guard popover.isShown else { return }
-    popover.performClose(nil)
+  func closeCard() {
+    card.close()
   }
 
   func quit() {
@@ -73,15 +69,6 @@ final class StatusBarController: NSObject, StatusBar {
     button.target = self
     button.action = #selector(handleClick(_:))
     button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-  }
-
-  private func configurePopover(contentViewController: NSViewController) {
-    let size = NSSize(width: Self.popoverWidth, height: Self.initialPopoverHeight)
-    contentViewController.view.setFrameSize(size)
-    popover.contentViewController = contentViewController
-    popover.contentSize = size
-    popover.behavior = .transient
-    popover.delegate = self
   }
 
   private func configureQuitMenu() {
@@ -103,36 +90,44 @@ final class StatusBarController: NSObject, StatusBar {
     }
   }
 
+  // Pressing the icon can start closing the card before the click ends, so the
+  // toggle uses the card's visibility from the moment of the press.
+  private func installPressMonitor() {
+    pressMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+      self?.notePress(event)
+      return event
+    }
+  }
+
+  private func notePress(_ event: NSEvent) {
+    guard let buttonWindow = statusItem.button?.window, event.window === buttonWindow else {
+      return
+    }
+    wasCardVisibleAtPress = card.isVisible
+  }
+
   @objc private func handleClick(_ sender: NSStatusBarButton) {
     if Self.isMenuRequest(NSApp.currentEvent) {
       showQuitMenu()
       return
     }
-    togglePopover(from: sender)
+    toggleCard(below: sender)
   }
 
-  private func togglePopover(from button: NSStatusBarButton) {
-    if popover.isShown {
-      popover.performClose(nil)
+  private func toggleCard(below button: NSStatusBarButton) {
+    let wasVisible = wasCardVisibleAtPress || card.isShown
+    wasCardVisibleAtPress = false
+    if wasVisible {
+      card.close()
       return
     }
-    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-    popover.contentViewController?.view.window?.makeKey()
-    Self.activateApp()
+    card.show(below: button)
   }
 
   private func showQuitMenu() {
-    closePopover()
+    card.close(animated: false)
     statusItem.menu = quitMenu
     statusItem.button?.performClick(nil)
-  }
-
-  private func isPressOnStatusItem(_ event: NSEvent?) -> Bool {
-    guard let event, event.type == .leftMouseDown, let buttonWindow = statusItem.button?.window
-    else {
-      return false
-    }
-    return event.window === buttonWindow || buttonWindow.frame.contains(NSEvent.mouseLocation)
   }
 
   private static func makeStatusImage() -> NSImage? {
@@ -166,32 +161,6 @@ final class StatusBarController: NSObject, StatusBar {
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
     return modifiers == .command
       && event.charactersIgnoringModifiers?.lowercased() == quitKeyEquivalent
-  }
-
-  private static func activateApp() {
-    if #available(macOS 14.0, *) {
-      NSApp.activate()
-    } else {
-      NSApp.activate(ignoringOtherApps: true)
-    }
-  }
-}
-
-extension StatusBarController: NSPopoverDelegate {
-  func popoverShouldClose(_ popover: NSPopover) -> Bool {
-    return !isPressOnStatusItem(NSApp.currentEvent)
-  }
-
-  func popoverWillShow(_ notification: Notification) {
-    delegate?.statusBarPopoverWillShow()
-  }
-
-  func popoverDidShow(_ notification: Notification) {
-    delegate?.statusBarPopoverDidShow(in: popover.contentViewController?.view.window)
-  }
-
-  func popoverDidClose(_ notification: Notification) {
-    delegate?.statusBarPopoverDidClose()
   }
 }
 

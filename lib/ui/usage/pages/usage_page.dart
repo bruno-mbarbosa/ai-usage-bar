@@ -1,5 +1,7 @@
 import 'package:ai_usage_bar/domain/models/usage_provider.dart';
+import 'package:ai_usage_bar/ui/core/components/menu_row.dart';
 import 'package:ai_usage_bar/ui/core/components/size_reporter.dart';
+import 'package:ai_usage_bar/ui/core/components/toolbar_button.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
@@ -12,6 +14,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 class UsagePage extends StatelessWidget {
   const UsagePage({super.key});
 
+  static const _padding = EdgeInsets.fromLTRB(
+    AppSpacing.sm,
+    AppSpacing.lg,
+    AppSpacing.sm,
+    AppSpacing.sm,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -21,7 +30,7 @@ class UsagePage extends StatelessWidget {
           onSizeChanged: (size) =>
               context.read<UsageCubit>().updatePopoverHeight(size.height),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: _padding,
             child: BlocBuilder<UsageCubit, UsageState>(
               builder: (context, state) => _UsageCard(state: state),
             ),
@@ -34,6 +43,31 @@ class UsagePage extends StatelessWidget {
 
 class _UsageCard extends StatelessWidget {
   const _UsageCard({required this.state});
+
+  static const _contentPadding = EdgeInsets.symmetric(
+    horizontal: MenuRow.labelInset,
+  );
+
+  final UsageState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: _contentPadding,
+          child: _CardContent(state: state),
+        ),
+        const CardFooter(),
+      ],
+    );
+  }
+}
+
+class _CardContent extends StatelessWidget {
+  const _CardContent({required this.state});
 
   final UsageState state;
 
@@ -54,7 +88,6 @@ class _UsageCard extends StatelessWidget {
           ),
         ],
         const Divider(height: AppSpacing.xl),
-        const CardFooter(),
       ],
     );
   }
@@ -84,28 +117,36 @@ class _CardHeader extends StatelessWidget {
 class _RefreshButton extends StatelessWidget {
   const _RefreshButton({required this.isRefreshing});
 
-  static const _iconSize = 18.0;
-  static const _progressStrokeWidth = 2.0;
-
   final bool isRefreshing;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return ToolbarButton(
       tooltip: UsageStrings.refresh,
-      visualDensity: VisualDensity.compact,
-      iconSize: _iconSize,
       onPressed: isRefreshing
           ? null
           : () => context.read<UsageCubit>().refresh(),
-      icon: isRefreshing
-          ? const SizedBox.square(
-              dimension: _iconSize,
-              child: CircularProgressIndicator(
-                strokeWidth: _progressStrokeWidth,
-              ),
-            )
-          : const Icon(Icons.refresh),
+      child: isRefreshing
+          ? const _RefreshProgress()
+          : const Icon(Icons.refresh_rounded),
+    );
+  }
+}
+
+class _RefreshProgress extends StatelessWidget {
+  const _RefreshProgress();
+
+  static const _size = 14.0;
+  static const _strokeWidth = 2.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: _size,
+      child: CircularProgressIndicator(
+        strokeWidth: _strokeWidth,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }

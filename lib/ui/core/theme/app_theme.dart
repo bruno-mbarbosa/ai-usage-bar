@@ -13,6 +13,7 @@ abstract final class AppTheme {
         seedColor: _seedColor,
         brightness: brightness,
       ),
+      splashFactory: NoSplash.splashFactory,
       extensions: [usageColors],
     );
   }

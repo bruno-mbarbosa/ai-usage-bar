@@ -5,6 +5,7 @@ import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
 import 'package:ai_usage_bar/ui/core/theme/usage_colors.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
 import 'package:ai_usage_bar/ui/usage/utils/duration_text.dart';
+import 'package:ai_usage_bar/ui/usage/utils/email_mask.dart';
 import 'package:ai_usage_bar/ui/usage/utils/usage_colors_lookup.dart';
 import 'package:ai_usage_bar/ui/usage/utils/usage_provider_labels.dart';
 import 'package:ai_usage_bar/ui/usage/utils/usage_strings.dart';
@@ -66,7 +67,11 @@ class ProviderSection extends StatelessWidget {
   }
 
   static String? _accountSummary(ProviderUsage usage) {
-    final parts = [usage.planName, usage.accountEmail].nonNulls;
+    final email = usage.accountEmail;
+    final parts = [
+      usage.planName,
+      if (email != null) maskEmail(email),
+    ].nonNulls;
     if (parts.isEmpty) return null;
     return parts.join(' · ');
   }

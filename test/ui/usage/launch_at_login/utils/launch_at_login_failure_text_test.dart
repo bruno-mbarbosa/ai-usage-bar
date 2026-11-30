@@ -7,7 +7,7 @@ void main() {
     final cases = <({LaunchAtLoginFailure failure, String expected})>[
       (
         failure: LaunchAtLoginFailure.update,
-        expected: "Couldn't change Open at login.",
+        expected: "Couldn't change Open at Login.",
       ),
       (
         failure: LaunchAtLoginFailure.openSettings,

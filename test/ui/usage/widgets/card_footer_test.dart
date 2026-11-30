@@ -1,4 +1,6 @@
 import 'package:ai_usage_bar/domain/models/launch_at_login_status.dart';
+import 'package:ai_usage_bar/ui/core/components/app_switch.dart';
+import 'package:ai_usage_bar/ui/core/components/menu_row.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_cubit.dart';
 import 'package:ai_usage_bar/ui/usage/bloc/usage_state.dart';
 import 'package:ai_usage_bar/ui/usage/launch_at_login/bloc/launch_at_login_cubit.dart';
@@ -15,7 +17,9 @@ import '../../../helpers/usage_fixtures.dart';
 import '../../../helpers/usage_mocks.dart';
 
 void main() {
-  const switchLabel = 'Open at login';
+  const switchLabel = 'Open at Login';
+  const quitLabel = 'Quit AI Usage Bar';
+  const quitShortcut = '⌘Q';
   const approvalHint = 'Approve in System Settings → Login Items';
   const openLoginItems = 'Open Login Items';
 
@@ -53,8 +57,8 @@ void main() {
     );
   }
 
-  Switch findSwitch(WidgetTester tester) {
-    return tester.widget<Switch>(find.byType(Switch));
+  AppSwitch findSwitch(WidgetTester tester) {
+    return tester.widget<AppSwitch>(find.byType(AppSwitch));
   }
 
   group('CardFooter launch at login switch', () {
@@ -76,10 +80,10 @@ void main() {
         await pumpFooter(tester, testCase.state);
 
         // Assert
-        expect(find.byType(Switch), findsNothing);
+        expect(find.byType(AppSwitch), findsNothing);
         expect(find.text(switchLabel), findsNothing);
         expect(find.text(approvalHint), findsNothing);
-        expect(find.text('Quit'), findsOneWidget);
+        expect(find.text(quitLabel), findsOneWidget);
       });
     }
 
@@ -124,8 +128,10 @@ void main() {
           );
 
           // Assert
-          expect(find.text(switchLabel), findsOneWidget);
-          expect(find.text('Quit'), findsOneWidget);
+          expect(
+            tester.getTopLeft(find.text(switchLabel)).dy,
+            lessThan(tester.getTopLeft(find.text(quitLabel)).dy),
+          );
           expect(findSwitch(tester).value, testCase.isOn);
           expect(findSwitch(tester).onChanged, isNotNull);
           expect(
@@ -149,7 +155,7 @@ void main() {
 
     for (final testCase in toggleCases) {
       for (final target in [
-        (name: 'switch', finder: find.byType(Switch)),
+        (name: 'switch', finder: find.byType(AppSwitch)),
         (name: 'label', finder: find.text(switchLabel)),
       ]) {
         testWidgets(
@@ -185,7 +191,7 @@ void main() {
       );
 
       // Act
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(AppSwitch));
       await tester.tap(find.text(switchLabel));
       await tester.pump();
 
@@ -220,7 +226,7 @@ void main() {
     final cases = <({LaunchAtLoginFailure failure, String message})>[
       (
         failure: LaunchAtLoginFailure.update,
-        message: "Couldn't change Open at login.",
+        message: "Couldn't change Open at Login.",
       ),
       (
         failure: LaunchAtLoginFailure.openSettings,
@@ -261,11 +267,80 @@ void main() {
       await pumpFooter(tester, const LaunchAtLoginState(status: enabledStatus));
 
       // Act
-      await tester.tap(find.text('Quit'));
+      await tester.tap(find.text(quitLabel));
       await tester.pump();
 
       // Assert
       verify(() => usageCubit.quit()).called(1);
+    });
+
+    testWidgets('should show the quit shortcut on the right of the row', (
+      tester,
+    ) async {
+      // Arrange & Act
+      await pumpFooter(tester, const LaunchAtLoginState(status: enabledStatus));
+
+      // Assert
+      expect(
+        tester.getTopLeft(find.text(quitShortcut)).dx,
+        greaterThan(tester.getTopRight(find.text(quitLabel)).dx),
+      );
+    });
+  });
+
+  group('CardFooter semantics', () {
+    for (final isOn in [false, true]) {
+      testWidgets('should announce Open at Login as a toggle that is '
+          '${isOn ? 'on' : 'off'} and Quit as a button', (tester) async {
+        // Arrange & Act
+        await pumpFooter(
+          tester,
+          LaunchAtLoginState(status: isOn ? enabledStatus : disabledStatus),
+        );
+
+        // Assert
+        expect(
+          tester.getSemantics(find.byType(MenuToggleRow)),
+          isSemantics(
+            label: switchLabel,
+            hasToggledState: true,
+            isToggled: isOn,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byType(MenuRow)),
+          isSemantics(
+            label: quitLabel,
+            isButton: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+      });
+    }
+  });
+
+  group('CardFooter ripples', () {
+    testWidgets('should show no ink ripple on any footer control', (
+      tester,
+    ) async {
+      // Arrange & Act
+      await pumpFooter(
+        tester,
+        const LaunchAtLoginState(status: approvalStatus),
+      );
+
+      // Assert
+      final inkResponses = tester.widgetList<InkResponse>(
+        find.descendant(
+          of: find.byType(CardFooter),
+          matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+        ),
+      );
+      expect(inkResponses, hasLength(1));
+      expect(inkResponses.single.splashFactory, NoSplash.splashFactory);
     });
   });
 }

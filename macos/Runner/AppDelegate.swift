@@ -13,12 +13,13 @@ class AppDelegate: FlutterAppDelegate {
     flutterViewController.backgroundColor = .clear
     RegisterGeneratedPlugins(registry: flutterViewController)
 
-    let controller = StatusBarController(contentViewController: flutterViewController)
+    let card = CardPanelController(content: flutterViewController)
+    card.delegate = self
+    let controller = StatusBarController(card: card)
     let channel = StatusBarChannel(
       binaryMessenger: flutterViewController.engine.binaryMessenger,
       statusBar: controller
     )
-    controller.delegate = self
     statusBarController = controller
     statusBarChannel = channel
     launchAtLoginChannel = LaunchAtLoginChannel(
@@ -53,17 +54,18 @@ class AppDelegate: FlutterAppDelegate {
   }
 }
 
-extension AppDelegate: StatusBarDelegate {
-  func statusBarPopoverWillShow() {
+extension AppDelegate: CardPanelControllerDelegate {
+  func cardWillShow() {
     statusBarChannel?.sendPopoverWillShow()
   }
 
-  func statusBarPopoverDidShow(in window: NSWindow?) {
+  func cardDidShow(in window: NSWindow) {
     mainFlutterWindow = window
     statusBarChannel?.sendPopoverDidShow()
   }
 
-  func statusBarPopoverDidClose() {
+  func cardDidClose() {
     statusBarChannel?.sendPopoverDidClose()
   }
 }
+

@@ -54,7 +54,7 @@ final class StatusBarChannel {
     case Method.setPopoverHeight:
       setPopoverHeight(arguments: call.arguments, result: result)
     case Method.closePopover:
-      statusBar.closePopover()
+      statusBar.closeCard()
       result(nil)
     case Method.quit:
       result(nil)
@@ -80,7 +80,7 @@ final class StatusBarChannel {
       result(Self.invalidArguments("setPopoverHeight expects a positive Double 'height'"))
       return
     }
-    statusBar.setPopoverHeight(CGFloat(height))
+    statusBar.setCardHeight(CGFloat(height))
     result(nil)
   }
 
