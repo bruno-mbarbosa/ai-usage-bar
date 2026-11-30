@@ -15,7 +15,6 @@ final class CardPanelController {
 
   private static let width: CGFloat = 360
   private static let initialHeight: CGFloat = 440
-  private static let gapBelowMenuBar: CGFloat = 3
   private static let screenMargin: CGFloat = 8
   private static let fadeDuration: TimeInterval = 0.18
   private static let outsideClicks: NSEvent.EventTypeMask = [
@@ -114,7 +113,7 @@ final class CardPanelController {
     }
     let visible = screen.visibleFrame
     let anchorRect = anchorWindow.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-    let top = min(anchorWindow.frame.minY, visible.maxY) - Self.gapBelowMenuBar
+    let top = min(anchorWindow.frame.minY, visible.maxY)
     let fitted = fittedHeight(top: top, in: visible)
     let centredX = anchorRect.midX - Self.width / 2
     let x = min(
@@ -165,10 +164,6 @@ final class CardPanelController {
   }
 
   private static func activateApp() {
-    if #available(macOS 14.0, *) {
-      NSApp.activate()
-    } else {
-      NSApp.activate(ignoringOtherApps: true)
-    }
+    NSApp.activate(ignoringOtherApps: true)
   }
 }
