@@ -15,7 +15,7 @@ final class CardPanelController {
 
   private static let width: CGFloat = 360
   private static let initialHeight: CGFloat = 440
-  private static let gapBelowMenuBar: CGFloat = 6
+  private static let gapBelowMenuBar: CGFloat = 3
   private static let screenMargin: CGFloat = 8
   private static let fadeDuration: TimeInterval = 0.18
   private static let outsideClicks: NSEvent.EventTypeMask = [
