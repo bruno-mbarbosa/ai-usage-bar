@@ -5,6 +5,7 @@ import 'package:ai_usage_bar/data/repositories/usage/dtos/claude_usage_response.
 import 'package:ai_usage_bar/data/repositories/usage/plan_names.dart';
 import 'package:ai_usage_bar/data/repositories/usage/usage_repository.dart';
 import 'package:ai_usage_bar/data/services/claude/claude_api_client.dart';
+import 'package:ai_usage_bar/data/services/claude/claude_credentials.dart';
 import 'package:ai_usage_bar/data/services/claude/claude_credentials_reader.dart';
 import 'package:ai_usage_bar/data/services/json/json_value.dart';
 import 'package:ai_usage_bar/domain/models/provider_usage.dart';
@@ -21,6 +22,7 @@ class ClaudeUsageRepository implements UsageRepository {
        _now = now;
 
   static const profileRefreshInterval = Duration(hours: 1);
+  static const credentialsReuseInterval = Duration(minutes: 15);
 
   final ClaudeCredentialsReader _credentialsReader;
   final ClaudeApiClient _apiClient;
@@ -28,18 +30,21 @@ class ClaudeUsageRepository implements UsageRepository {
 
   ClaudeProfileResponse? _profile;
   DateTime? _profileRequestedAt;
+  _CachedCredentials? _cachedCredentials;
 
   @override
   UsageProvider get provider => UsageProvider.claude;
 
   @override
   Future<ProviderUsage> fetchUsage() async {
-    final credentials = await _credentialsReader.read();
+    final credentials = await _loadCredentials();
     final now = _now();
     if (credentials.isExpiredAt(now)) throw const LoginExpiredFailure();
 
     final usage = _parseUsage(
-      await _apiClient.fetchUsage(accessToken: credentials.accessToken),
+      await _send(
+        () => _apiClient.fetchUsage(accessToken: credentials.accessToken),
+      ),
     );
     final profile = await _loadProfile(credentials.accessToken, now);
 
@@ -56,6 +61,31 @@ class ClaudeUsageRepository implements UsageRepository {
       isLimitReached: usage.isLimitReached,
       fetchedAt: now,
     );
+  }
+
+  Future<ClaudeCredentials> _loadCredentials() async {
+    final cached = _cachedCredentials;
+    if (cached != null && cached.isReusableAt(_now())) {
+      return cached.credentials;
+    }
+
+    _cachedCredentials = null;
+    final credentials = await _credentialsReader.read();
+    _cachedCredentials = _CachedCredentials(
+      credentials,
+      readAt: _now(),
+      maxAge: credentialsReuseInterval,
+    );
+    return credentials;
+  }
+
+  Future<Object?> _send(Future<Object?> Function() request) async {
+    try {
+      return await request();
+    } on LoginExpiredFailure {
+      _cachedCredentials = null;
+      rethrow;
+    }
   }
 
   ClaudeUsageResponse _parseUsage(Object? json) {
@@ -88,12 +118,37 @@ class ClaudeUsageRepository implements UsageRepository {
 
     _profileRequestedAt = now;
     try {
-      final json = await _apiClient.fetchProfile(accessToken: accessToken);
+      final json = await _send(
+        () => _apiClient.fetchProfile(accessToken: accessToken),
+      );
       final map = json.asJsonMap;
       if (map != null) _profile = ClaudeProfileResponse.fromJson(map);
     } on Exception {
       return _profile;
     }
     return _profile;
+  }
+}
+
+final class _CachedCredentials {
+  _CachedCredentials(
+    this.credentials, {
+    required this.readAt,
+    required Duration maxAge,
+  }) : reusableUntil = _earliest(readAt.add(maxAge), credentials.expiresAt);
+
+  final ClaudeCredentials credentials;
+  final DateTime readAt;
+  final DateTime reusableUntil;
+
+  bool isReusableAt(DateTime now) {
+    return !now.isBefore(readAt) && now.isBefore(reusableUntil);
+  }
+
+  static DateTime _earliest(DateTime maxAgeReachedAt, DateTime? expiresAt) {
+    if (expiresAt == null || maxAgeReachedAt.isBefore(expiresAt)) {
+      return maxAgeReachedAt;
+    }
+    return expiresAt;
   }
 }

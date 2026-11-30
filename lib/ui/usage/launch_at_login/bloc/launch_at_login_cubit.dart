@@ -24,7 +24,7 @@ class LaunchAtLoginCubit extends Cubit<LaunchAtLoginState> {
     if (_started) return;
     _started = true;
     _eventsSubscription = _statusBarService.events
-        .where((event) => event == StatusBarEvent.popoverShown)
+        .where((event) => event == StatusBarEvent.popoverWillShow)
         .listen((_) => unawaited(load()));
     await load();
   }

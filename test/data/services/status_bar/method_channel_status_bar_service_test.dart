@@ -116,6 +116,7 @@ void main() {
 
   group('MethodChannelStatusBarService incoming calls', () {
     final cases = [
+      (method: 'popoverWillShow', event: StatusBarEvent.popoverWillShow),
       (method: 'popoverDidShow', event: StatusBarEvent.popoverShown),
       (method: 'popoverDidClose', event: StatusBarEvent.popoverClosed),
       (method: 'systemDidWake', event: StatusBarEvent.systemDidWake),

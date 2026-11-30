@@ -17,10 +17,12 @@ class _FakeAppSupportDirectory implements AppSupportDirectory {
   _FakeAppSupportDirectory(this.path, {this.error});
 
   final String path;
-  final Exception? error;
+  Exception? error;
+  var resolveCount = 0;
 
   @override
   Future<String> resolvePath() async {
+    resolveCount++;
     final failure = error;
     if (failure != null) throw failure;
     return path;
@@ -183,6 +185,46 @@ void main() {
       expect(await buildRepository().load(), {
         UsageProvider.claude: claudeUsage,
         UsageProvider.chatGpt: chatGptUsage,
+      });
+    });
+  });
+
+  group('UsageSnapshotRepositoryImpl directory', () {
+    test(
+      'should resolve the snapshot directory once across loads and saves',
+      () async {
+        // Arrange
+        final directory = _FakeAppSupportDirectory(supportPath);
+        final repository = buildRepository(directory: directory);
+
+        // Act
+        await repository.load();
+        await repository.save(claudeUsage);
+        await repository.save(chatGptUsage);
+
+        // Assert
+        expect(directory.resolveCount, 1);
+        expect(snapshotFile.existsSync(), isTrue);
+      },
+    );
+
+    test('should resolve the directory again after it failed', () async {
+      // Arrange
+      final directory = _FakeAppSupportDirectory(
+        supportPath,
+        error: const FileSystemException('fake'),
+      );
+      final repository = buildRepository(directory: directory);
+      await repository.load();
+      directory.error = null;
+
+      // Act
+      await repository.save(claudeUsage);
+
+      // Assert
+      expect(directory.resolveCount, 2);
+      expect(await buildRepository().load(), {
+        UsageProvider.claude: claudeUsage,
       });
     });
   });

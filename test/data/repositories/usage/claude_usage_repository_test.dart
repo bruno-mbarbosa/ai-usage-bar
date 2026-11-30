@@ -280,6 +280,249 @@ void main() {
     );
   });
 
+  group('ClaudeUsageRepository credentials cache', () {
+    const refreshedToken = 'fake-claude-refreshed-token';
+    final refreshedCredentials = ClaudeCredentials(
+      accessToken: refreshedToken,
+      expiresAt: _start.add(const Duration(days: 2)),
+    );
+
+    void stubReads(List<Future<ClaudeCredentials> Function()> reads) {
+      var index = 0;
+      when(() => credentialsReader.read()).thenAnswer((_) {
+        final read = reads[index < reads.length ? index : reads.length - 1];
+        index++;
+        return read();
+      });
+    }
+
+    String? lastAuthorization() => requests.last.headers['Authorization'];
+
+    Future<void> fetchIgnoringFailure(ClaudeUsageRepository repository) {
+      return repository.fetchUsage().then<void>((_) {}, onError: (Object _) {});
+    }
+
+    final reuseCases =
+        <
+          ({
+            String description,
+            DateTime? expiresAt,
+            Duration secondFetchAfter,
+            bool rereads,
+          })
+        >[
+          (
+            description: 'just under 15 minutes after reading them',
+            expiresAt: _credentials.expiresAt,
+            secondFetchAfter: const Duration(minutes: 14, seconds: 59),
+            rereads: false,
+          ),
+          (
+            description: '15 minutes after reading them',
+            expiresAt: _credentials.expiresAt,
+            secondFetchAfter: ClaudeUsageRepository.credentialsReuseInterval,
+            rereads: true,
+          ),
+          (
+            description: 'just under 15 minutes later when they have no expiry',
+            expiresAt: null,
+            secondFetchAfter: const Duration(minutes: 14, seconds: 59),
+            rereads: false,
+          ),
+          (
+            description: '15 minutes later when they have no expiry',
+            expiresAt: null,
+            secondFetchAfter: ClaudeUsageRepository.credentialsReuseInterval,
+            rereads: true,
+          ),
+          (
+            description: 'just before they expire',
+            expiresAt: _start.add(const Duration(minutes: 10)),
+            secondFetchAfter: const Duration(minutes: 9, seconds: 59),
+            rereads: false,
+          ),
+          (
+            description: 'when they expire',
+            expiresAt: _start.add(const Duration(minutes: 10)),
+            secondFetchAfter: const Duration(minutes: 10),
+            rereads: true,
+          ),
+          (
+            description: 'after they expired',
+            expiresAt: _start.add(const Duration(minutes: 10)),
+            secondFetchAfter: const Duration(minutes: 12),
+            rereads: true,
+          ),
+          (
+            description: 'when the clock moved back before the read',
+            expiresAt: _credentials.expiresAt,
+            secondFetchAfter: const Duration(minutes: -1),
+            rereads: true,
+          ),
+        ];
+
+    for (final testCase in reuseCases) {
+      test('should ${testCase.rereads ? 're-read' : 'reuse'} the credentials '
+          '${testCase.description}', () async {
+        // Arrange
+        stubReads([
+          () async => ClaudeCredentials(
+            accessToken: _accessToken,
+            expiresAt: testCase.expiresAt,
+          ),
+          () async => refreshedCredentials,
+        ]);
+        final repository = buildRepository();
+        await repository.fetchUsage();
+        now = _start.add(testCase.secondFetchAfter);
+
+        // Act
+        await repository.fetchUsage();
+
+        // Assert
+        verify(() => credentialsReader.read()).called(testCase.rereads ? 2 : 1);
+        expect(
+          lastAuthorization(),
+          'Bearer ${testCase.rereads ? refreshedToken : _accessToken}',
+        );
+      });
+    }
+
+    final expiredReadCases = <({String description, DateTime expiresAt})>[
+      (
+        description: 'already expired',
+        expiresAt: _start.subtract(const Duration(minutes: 1)),
+      ),
+      (description: 'expiring now', expiresAt: _start),
+    ];
+
+    for (final testCase in expiredReadCases) {
+      test('should not cache credentials that were ${testCase.description} '
+          'when read', () async {
+        // Arrange
+        stubReads([
+          () async => ClaudeCredentials(
+            accessToken: _accessToken,
+            expiresAt: testCase.expiresAt,
+          ),
+          () async => refreshedCredentials,
+        ]);
+        final repository = buildRepository();
+        await fetchIgnoringFailure(repository);
+        now = _start.add(const Duration(seconds: 30));
+
+        // Act
+        await repository.fetchUsage();
+
+        // Assert
+        verify(() => credentialsReader.read()).called(2);
+        expect(lastAuthorization(), 'Bearer $refreshedToken');
+      });
+    }
+
+    test('should read the credentials again after a failed read', () async {
+      // Arrange
+      stubReads([
+        () async => throw const NotLoggedInFailure(
+          hint: ClaudeCredentialsReader.notLoggedInHint,
+        ),
+        () async => refreshedCredentials,
+      ]);
+      final repository = buildRepository();
+      await fetchIgnoringFailure(repository);
+      now = _start.add(const Duration(minutes: 1));
+
+      // Act
+      await repository.fetchUsage();
+
+      // Assert
+      verify(() => credentialsReader.read()).called(2);
+      expect(lastAuthorization(), 'Bearer $refreshedToken');
+    });
+
+    for (final statusCode in [401, 403]) {
+      test('should throw LoginExpiredFailure on HTTP $statusCode without '
+          'retrying the request', () async {
+        // Arrange
+        stubReads([() async => _credentials, () async => refreshedCredentials]);
+        usageResponder = () async => http.Response('', statusCode);
+        final repository = buildRepository();
+
+        // Act
+        final result = repository.fetchUsage();
+
+        // Assert
+        await expectLater(result, throwsA(const LoginExpiredFailure()));
+        expect(requestedUris(), [_usageUri]);
+        verify(() => credentialsReader.read()).called(1);
+      });
+    }
+
+    final invalidatingCases =
+        <({String description, void Function(HttpResponder) failWith})>[
+          (
+            description: 'usage',
+            failWith: (respond) => usageResponder = respond,
+          ),
+          (
+            description: 'profile',
+            failWith: (respond) => profileResponder = respond,
+          ),
+        ];
+
+    for (final testCase in invalidatingCases) {
+      for (final statusCode in [401, 403]) {
+        test('should read the credentials again on the next fetch after the '
+            '${testCase.description} request fails with HTTP '
+            '$statusCode', () async {
+          // Arrange
+          stubReads([
+            () async => _credentials,
+            () async => refreshedCredentials,
+          ]);
+          testCase.failWith(() async => http.Response('', statusCode));
+          final repository = buildRepository();
+          await fetchIgnoringFailure(repository);
+          usageResponder = _usageFixture;
+          profileResponder = _profileFixture;
+          now = _start.add(const Duration(minutes: 1));
+
+          // Act
+          await repository.fetchUsage();
+
+          // Assert
+          verify(() => credentialsReader.read()).called(2);
+          expect(lastAuthorization(), 'Bearer $refreshedToken');
+        });
+      }
+    }
+
+    final keepingCases = [
+      for (final testCase in httpFailureCases)
+        if (testCase.expected is! LoginExpiredFailure) testCase,
+    ];
+
+    for (final testCase in keepingCases) {
+      test('should keep the cached credentials after '
+          '${testCase.description}', () async {
+        // Arrange
+        stubReads([() async => _credentials, () async => refreshedCredentials]);
+        usageResponder = testCase.respond;
+        final repository = buildRepository();
+        await fetchIgnoringFailure(repository);
+        usageResponder = _usageFixture;
+        now = _start.add(const Duration(minutes: 1));
+
+        // Act
+        await repository.fetchUsage();
+
+        // Assert
+        verify(() => credentialsReader.read()).called(1);
+        expect(lastAuthorization(), 'Bearer $_accessToken');
+      });
+    }
+  });
+
   group('ClaudeUsageRepository profile', () {
     final profileFailureCases = <({String description, HttpResponder respond})>[
       for (final testCase in httpFailureCases)

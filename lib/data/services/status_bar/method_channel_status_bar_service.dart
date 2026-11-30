@@ -13,6 +13,7 @@ class MethodChannelStatusBarService implements StatusBarService {
   static const _setPopoverHeightMethod = 'setPopoverHeight';
   static const _closePopoverMethod = 'closePopover';
   static const _quitMethod = 'quit';
+  static const _popoverWillShowMethod = 'popoverWillShow';
   static const _popoverDidShowMethod = 'popoverDidShow';
   static const _popoverDidCloseMethod = 'popoverDidClose';
   static const _systemDidWakeMethod = 'systemDidWake';
@@ -55,6 +56,7 @@ class MethodChannelStatusBarService implements StatusBarService {
 
   Future<void> _handleNativeCall(MethodCall call) async {
     final event = switch (call.method) {
+      _popoverWillShowMethod => StatusBarEvent.popoverWillShow,
       _popoverDidShowMethod => StatusBarEvent.popoverShown,
       _popoverDidCloseMethod => StatusBarEvent.popoverClosed,
       _systemDidWakeMethod => StatusBarEvent.systemDidWake,

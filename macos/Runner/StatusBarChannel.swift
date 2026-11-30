@@ -9,6 +9,7 @@ final class StatusBarChannel {
     static let setPopoverHeight = "setPopoverHeight"
     static let closePopover = "closePopover"
     static let quit = "quit"
+    static let popoverWillShow = "popoverWillShow"
     static let popoverDidShow = "popoverDidShow"
     static let popoverDidClose = "popoverDidClose"
     static let systemDidWake = "systemDidWake"
@@ -28,6 +29,10 @@ final class StatusBarChannel {
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result: result)
     }
+  }
+
+  func sendPopoverWillShow() {
+    channel.invokeMethod(Method.popoverWillShow, arguments: nil)
   }
 
   func sendPopoverDidShow() {

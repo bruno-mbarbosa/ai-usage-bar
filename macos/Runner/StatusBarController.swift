@@ -8,6 +8,7 @@ protocol StatusBar: AnyObject {
 }
 
 protocol StatusBarDelegate: AnyObject {
+  func statusBarPopoverWillShow()
   func statusBarPopoverDidShow(in window: NSWindow?)
   func statusBarPopoverDidClose()
 }
@@ -179,6 +180,10 @@ final class StatusBarController: NSObject, StatusBar {
 extension StatusBarController: NSPopoverDelegate {
   func popoverShouldClose(_ popover: NSPopover) -> Bool {
     return !isPressOnStatusItem(NSApp.currentEvent)
+  }
+
+  func popoverWillShow(_ notification: Notification) {
+    delegate?.statusBarPopoverWillShow()
   }
 
   func popoverDidShow(_ notification: Notification) {

@@ -89,12 +89,12 @@ void main() {
 
   group('LaunchAtLoginCubit status bar events', () {
     blocTest<LaunchAtLoginCubit, LaunchAtLoginState>(
-      'should read the status again when the popover is shown',
+      'should read the status again when the popover is about to show',
       build: buildCubit,
       act: (cubit) async {
         await cubit.start();
         when(() => service.status()).thenAnswer((_) async => approvalStatus);
-        events.add(StatusBarEvent.popoverShown);
+        events.add(StatusBarEvent.popoverWillShow);
       },
       expect: () => [
         const LaunchAtLoginState(status: disabledStatus),
@@ -103,6 +103,7 @@ void main() {
     );
 
     for (final event in [
+      StatusBarEvent.popoverShown,
       StatusBarEvent.popoverClosed,
       StatusBarEvent.systemDidWake,
     ]) {
@@ -145,7 +146,7 @@ void main() {
 
       // Act
       await cubit.close();
-      events.add(StatusBarEvent.popoverShown);
+      events.add(StatusBarEvent.popoverWillShow);
       await pumpEventQueue();
 
       // Assert

@@ -1,4 +1,9 @@
-enum StatusBarEvent { popoverShown, popoverClosed, systemDidWake }
+enum StatusBarEvent {
+  popoverWillShow,
+  popoverShown,
+  popoverClosed,
+  systemDidWake,
+}
 
 abstract interface class StatusBarService {
   Stream<StatusBarEvent> get events;

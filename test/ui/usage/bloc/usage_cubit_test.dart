@@ -549,7 +549,6 @@ void main() {
                 verifyNever(() => repository.fetchUsage());
               }
             }
-            expect(cubit.state.now, t0.add(testCase.age));
             closeInFakeTime(cubit, async);
           });
         });
@@ -581,6 +580,58 @@ void main() {
       });
     }
 
+    for (final event in [
+      StatusBarEvent.popoverWillShow,
+      StatusBarEvent.popoverClosed,
+    ]) {
+      test('should not refresh on ${event.name} even when the last attempt '
+          'is outdated', () {
+        fakeAsync((async) {
+          // Arrange
+          final cubit = startInFakeTime(async);
+          verify(() => claude.fetchUsage()).called(1);
+          verify(() => chatGpt.fetchUsage()).called(1);
+          async.elapse(const Duration(minutes: 3));
+
+          // Act
+          events.add(event);
+          async.flushMicrotasks();
+
+          // Assert
+          verifyNever(() => claude.fetchUsage());
+          verifyNever(() => chatGpt.fetchUsage());
+          closeInFakeTime(cubit, async);
+        });
+      });
+    }
+
+    final clockCases = [
+      (event: StatusBarEvent.popoverWillShow, advancesClock: true),
+      (event: StatusBarEvent.popoverShown, advancesClock: false),
+      (event: StatusBarEvent.popoverClosed, advancesClock: false),
+      (event: StatusBarEvent.systemDidWake, advancesClock: true),
+    ];
+
+    for (final testCase in clockCases) {
+      test('should ${testCase.advancesClock ? '' : 'not '}advance the clock '
+          'on ${testCase.event.name}', () {
+        fakeAsync((async) {
+          // Arrange
+          const age = Duration(seconds: 10);
+          final cubit = startInFakeTime(async);
+          async.elapse(age);
+
+          // Act
+          events.add(testCase.event);
+          async.flushMicrotasks();
+
+          // Assert
+          expect(cubit.state.now, testCase.advancesClock ? t0.add(age) : t0);
+          closeInFakeTime(cubit, async);
+        });
+      });
+    }
+
     test(
       'should advance the clock every minute only while the popover is shown',
       () {
@@ -589,7 +640,7 @@ void main() {
           final cubit = startInFakeTime(async);
 
           // Act
-          events.add(StatusBarEvent.popoverShown);
+          events.add(StatusBarEvent.popoverWillShow);
           async.flushMicrotasks();
           async.elapse(const Duration(minutes: 2));
 

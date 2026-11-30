@@ -100,9 +100,10 @@ class UsageCubit extends Cubit<UsageState> {
 
   void _onStatusBarEvent(StatusBarEvent event) {
     switch (event) {
-      case StatusBarEvent.popoverShown:
+      case StatusBarEvent.popoverWillShow:
         _startClock();
         _tick();
+      case StatusBarEvent.popoverShown:
         _refreshOutdated();
       case StatusBarEvent.popoverClosed:
         _clockTimer?.cancel();

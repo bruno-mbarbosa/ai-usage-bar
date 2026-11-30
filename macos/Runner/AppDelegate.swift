@@ -54,6 +54,10 @@ class AppDelegate: FlutterAppDelegate {
 }
 
 extension AppDelegate: StatusBarDelegate {
+  func statusBarPopoverWillShow() {
+    statusBarChannel?.sendPopoverWillShow()
+  }
+
   func statusBarPopoverDidShow(in window: NSWindow?) {
     mainFlutterWindow = window
     statusBarChannel?.sendPopoverDidShow()

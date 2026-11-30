@@ -35,7 +35,9 @@ It reuses the logins of Claude Code and Codex CLI:
 - **ChatGPT:** `$CODEX_HOME/auth.json`, or `~/.codex/auth.json` when
   `CODEX_HOME` is not set.
 
-Tokens are only read. The app never refreshes, writes, logs or caches them.
+Tokens are only read. The app never refreshes, writes or logs them. It keeps
+the Claude token in memory only, and reads it again after 15 minutes, when it
+expires, or when Anthropic rejects it, whichever comes first.
 When a token has expired, the provider shows "Login expired" until Claude Code
 or Codex refreshes it.
 

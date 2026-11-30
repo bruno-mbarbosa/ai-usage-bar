@@ -23,6 +23,7 @@ class UsageSnapshotRepositoryImpl implements UsageSnapshotRepository {
   final TextFileWriter _fileWriter;
 
   Map<UsageProvider, ProviderUsage>? _snapshots;
+  String? _filePath;
   Future<void> _pendingWrite = Future.value();
 
   @override
@@ -43,14 +44,14 @@ class UsageSnapshotRepositoryImpl implements UsageSnapshotRepository {
     final snapshots = _snapshots ??= await _readSnapshots();
     snapshots[usage.provider] = usage;
     await _fileWriter.write(
-      await _filePath(),
+      await _resolveFilePath(),
       UsageSnapshotDto(snapshots).encode(),
     );
   }
 
   Future<Map<UsageProvider, ProviderUsage>> _readSnapshots() async {
     try {
-      final content = await _fileReader.readIfExists(await _filePath());
+      final content = await _fileReader.readIfExists(await _resolveFilePath());
       if (content == null) return {};
       return {...?UsageSnapshotDto.tryParse(content)?.usageByProvider};
     } on Exception {
@@ -58,7 +59,7 @@ class UsageSnapshotRepositoryImpl implements UsageSnapshotRepository {
     }
   }
 
-  Future<String> _filePath() async {
-    return p.join(await _directory.resolvePath(), fileName);
+  Future<String> _resolveFilePath() async {
+    return _filePath ??= p.join(await _directory.resolvePath(), fileName);
   }
 }
