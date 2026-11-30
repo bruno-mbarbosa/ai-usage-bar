@@ -28,7 +28,14 @@ final class StatusBarController: NSObject, StatusBar {
     configureButton()
     configureQuitMenu()
     installQuitShortcut()
-    installPressMonitor()
+    card.onWillClose = { [weak self] in
+      self?.endPressedLook()
+    }
+    if #available(macOS 27.0, *) {
+      statusItem.expandedInterfaceDelegate = self
+    } else {
+      installPressMonitor()
+    }
   }
 
   deinit {
@@ -111,6 +118,7 @@ final class StatusBarController: NSObject, StatusBar {
       showQuitMenu()
       return
     }
+    if #available(macOS 27.0, *) { return }
     toggleCard(below: sender)
   }
 
@@ -122,6 +130,24 @@ final class StatusBarController: NSObject, StatusBar {
       return
     }
     card.show(below: button)
+    highlightWhileShown(button)
+  }
+
+  // Before macOS 27, the item only looks pressed through `highlight(_:)`, and the
+  // button clears it when the click that opened the card ends.
+  private func highlightWhileShown(_ button: NSStatusBarButton) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.card.isShown else { return }
+      button.highlight(true)
+    }
+  }
+
+  private func endPressedLook() {
+    if #available(macOS 27.0, *) {
+      statusItem.expandedInterfaceSession?.cancel()
+    } else {
+      statusItem.button?.highlight(false)
+    }
   }
 
   private func showQuitMenu() {
@@ -167,5 +193,25 @@ final class StatusBarController: NSObject, StatusBar {
 extension StatusBarController: NSMenuDelegate {
   func menuDidClose(_ menu: NSMenu) {
     statusItem.menu = nil
+  }
+}
+
+// On macOS 27, the menu bar opens and ends the card's session itself, and draws
+// the item's pressed look while the session lasts.
+@available(macOS 27.0, *)
+extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
+  func statusItem(
+    _ statusItem: NSStatusItem,
+    didBegin expandedInterfaceSession: NSStatusItemExpandedInterfaceSession
+  ) {
+    guard let button = statusItem.button else {
+      expandedInterfaceSession.cancel()
+      return
+    }
+    card.show(below: button)
+  }
+
+  func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
+    card.close(animated: animated)
   }
 }

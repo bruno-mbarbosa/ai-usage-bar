@@ -23,6 +23,7 @@ final class CardPanelController {
   ]
 
   weak var delegate: CardPanelControllerDelegate?
+  var onWillClose: (() -> Void)?
 
   var isShown: Bool {
     return visibility == .shown
@@ -76,6 +77,7 @@ final class CardPanelController {
     if visibility == .closing, animated { return }
     visibility = .closing
     stopClosingOnOutsideEvents()
+    onWillClose?()
     transition += 1
     guard animated else {
       finishClosing()
