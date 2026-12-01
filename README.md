@@ -11,6 +11,9 @@ when something is wrong (not logged in, login expired, offline, rate limited).
 The card also has a refresh button, an "Open at Login" switch and
 "Quit AI Usage Bar" (⌘Q).
 
+<img width="374" height="583" alt="Screenshot 2026-12-01 at 14 00 40" src="https://github.com/user-attachments/assets/8f7e885f-9115-4202-b000-b8c2e44b94a0" />
+
+
 ## Requirements
 
 - macOS 12 or later. "Open at Login" needs macOS 13 or later.
