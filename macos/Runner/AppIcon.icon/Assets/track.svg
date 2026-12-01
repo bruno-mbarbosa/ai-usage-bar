@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="168.357 171.357 914.286 914.286">
+  <defs>
+    <linearGradient id="track" x1="280" y1="799" x2="966" y2="799" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#504985"/><stop offset=".72" stop-color="#526da9"/><stop offset="1" stop-color="#657caf"/>
+    </linearGradient>
+  </defs>
+  <rect x="280.5" y="752.6" width="684.4" height="105.6" rx="52.8" fill="url(#track)"/>
+</svg>

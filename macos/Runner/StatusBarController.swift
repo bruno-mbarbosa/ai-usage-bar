@@ -11,8 +11,8 @@ final class StatusBarController: NSObject, StatusBar {
   private static let menuBarIconName = "MenuBarIcon"
   private static let menuBarIconSize = NSSize(width: 18, height: 18)
   private static let symbolNames = ["gauge.with.dots.needle.33percent", "gauge"]
-  private static let accessibilityLabel = "AI Usage Bar"
-  private static let quitTitle = "Quit AI Usage Bar"
+  private static let accessibilityLabel = "AI Usage"
+  private static let quitTitle = "Quit AI Usage"
   private static let quitKeyEquivalent = "q"
 
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)

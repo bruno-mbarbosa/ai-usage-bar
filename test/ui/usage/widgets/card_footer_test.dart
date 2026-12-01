@@ -18,7 +18,7 @@ import '../../../helpers/usage_mocks.dart';
 
 void main() {
   const switchLabel = 'Open at Login';
-  const quitLabel = 'Quit AI Usage Bar';
+  const quitLabel = 'Quit AI Usage';
   const quitShortcut = '⌘Q';
   const approvalHint = 'Approve in System Settings → Login Items';
   const openLoginItems = 'Open Login Items';

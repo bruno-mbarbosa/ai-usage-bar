@@ -1,16 +1,16 @@
 {
   "fill" : {
     "linear-gradient" : [
-      "srgb:0.16863,0.21176,0.34510,1.00000",
-      "srgb:0.04314,0.05882,0.10196,1.00000"
+      "srgb:0.12549,0.10588,0.26275,1.00000",
+      "srgb:0.04706,0.10196,0.21569,1.00000"
     ],
     "orientation" : {
       "start" : {
-        "x" : 0.5,
+        "x" : 0,
         "y" : 0
       },
       "stop" : {
-        "x" : 0.5,
+        "x" : 1,
         "y" : 1
       }
     }
@@ -19,32 +19,15 @@
     {
       "layers" : [
         {
-          "image-name" : "needle.svg",
-          "name" : "needle"
-        }
-      ],
-      "name" : "Needle",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
-      }
-    },
-    {
-      "layers" : [
-        {
-          "image-name" : "coral-arc.svg",
-          "name" : "coral-arc"
+          "image-name" : "progress.svg",
+          "name" : "progress"
         },
         {
-          "image-name" : "teal-arc.svg",
-          "name" : "teal-arc"
+          "image-name" : "track.svg",
+          "name" : "track"
         }
       ],
-      "name" : "Arcs",
+      "name" : "Usage bar",
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
@@ -57,18 +40,45 @@
     {
       "layers" : [
         {
-          "image-name" : "tracks.svg",
-          "name" : "tracks",
-          "opacity" : 0.07
+          "image-name" : "lettering.svg",
+          "name" : "lettering"
         }
       ],
-      "name" : "Tracks",
+      "name" : "Lettering",
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "hidden-specializations" : [
+            {
+              "value" : false
+            },
+            {
+              "appearance" : "tinted",
+              "value" : true
+            }
+          ],
+          "image-name" : "background.svg",
+          "name" : "background"
+        }
+      ],
+      "name" : "Background",
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
         "value" : 0.5
       }
     }

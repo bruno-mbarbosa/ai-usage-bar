@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="168.357 171.357 914.286 914.286">
+  <defs>
+    <linearGradient id="progress" x1="280" y1="795" x2="811" y2="795" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e278f6"/><stop offset=".16" stop-color="#b540f6"/><stop offset=".34" stop-color="#7753f9"/><stop offset=".58" stop-color="#478ffa"/><stop offset=".82" stop-color="#1fbdeb"/><stop offset="1" stop-color="#04dbeb"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".55" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#002979" stop-opacity=".10"/>
+    </linearGradient>
+  </defs>
+  <rect x="280.5" y="752.6" width="531.8" height="105.6" rx="52.8" fill="url(#progress)"/>
+  <rect x="280.5" y="752.6" width="531.8" height="105.6" rx="52.8" fill="url(#sheen)"/>
+</svg>

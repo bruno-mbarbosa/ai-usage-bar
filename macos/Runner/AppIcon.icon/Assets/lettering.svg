@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="168.357 171.357 914.286 914.286">
+  <defs>
+    <linearGradient id="crossbarShade" gradientUnits="userSpaceOnUse" x1="532" y1="555" x2="628" y2="555">
+      <stop stop-color="#ffffff"/><stop offset=".20" stop-color="#fffefe"/><stop offset=".44" stop-color="#faf9fc"/><stop offset=".70" stop-color="#e6e3f0"/><stop offset="1" stop-color="#bdb9d3"/>
+    </linearGradient>
+  </defs>
+  <path fill="#fefefe" fill-rule="evenodd" d="M 561.5 354.3
+    C 542.0 354.3 528.4 365.3 520.3 382.9
+    L 417.8 623.2
+    C 410.5 640.6 420.7 659.8 437.9 667.6
+    C 455.9 676.8 475.9 665.8 482.2 651.4
+    L 502.0 603.6
+    L 625.0 603.6
+    L 644.3 649.2
+    C 653.0 666.7 672.4 674.7 688.2 669.5
+    C 707.0 663.7 718.2 646.6 710.1 626.2
+    L 605.5 385.9
+    C 597.8 366.4 582.8 354.3 561.5 354.3 Z
+    M 562.6 459.6 L 526.8 541.3 L 598.6 541.3 Z"/>
+  <path fill="url(#crossbarShade)" d="M 525.8 542.6 L 599.4 542.6 L 625.6 603.9 L 500.8 603.9 Z"/>
+  <rect x="741.5" y="355.3" width="76.4" height="315.8" rx="37.8" fill="#fefefe"/>
+</svg>

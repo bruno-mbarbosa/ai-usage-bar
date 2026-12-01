@@ -1,4 +1,4 @@
-# AI Usage Bar
+# AI Usage
 
 A macOS menu bar app that shows how much of your Claude (Pro/Max) and ChatGPT
 (Plus/Pro) subscription limits you have used. The menu bar shows the busiest
@@ -9,7 +9,7 @@ any model-specific weekly limits) with a usage bar, the percentage used and
 the time until it resets, when the data was last updated, and a short message
 when something is wrong (not logged in, login expired, offline, rate limited).
 The card also has a refresh button, an "Open at Login" switch and
-"Quit AI Usage Bar" (⌘Q).
+"Quit AI Usage" (⌘Q).
 
 <img width="374" height="583" alt="Screenshot 2026-12-01 at 14 00 40" src="https://github.com/user-attachments/assets/8f7e885f-9115-4202-b000-b8c2e44b94a0" />
 
@@ -85,8 +85,8 @@ reset time, without making a request; the next refresh brings the new numbers.
 
 ```sh
 flutter build macos --release
-cp -R "build/macos/Build/Products/Release/AI Usage Bar.app" /Applications/
-open "/Applications/AI Usage Bar.app"
+cp -R "build/macos/Build/Products/Release/AI Usage.app" /Applications/
+open "/Applications/AI Usage.app"
 ```
 
 The release build targets Apple Silicon (arm64) only. This works around
@@ -110,9 +110,9 @@ Keychain item Claude Code created.
 ## Uninstall
 
 1. Turn off "Open at Login" in the card.
-2. Quit the app ("Quit AI Usage Bar" in the card, or right-click the menu bar
+2. Quit the app ("Quit AI Usage" in the card, or right-click the menu bar
    item).
-3. Delete `/Applications/AI Usage Bar.app`.
+3. Delete `/Applications/AI Usage.app`.
 4. Delete `~/Library/Application Support/com.brunobarbosa.aiUsageBar`.
 
 ## Development

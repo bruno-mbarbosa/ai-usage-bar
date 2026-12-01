@@ -25,7 +25,7 @@ import '../../../helpers/usage_fixtures.dart';
 import '../../../helpers/usage_mocks.dart';
 
 void main() {
-  const quitLabel = 'Quit AI Usage Bar';
+  const quitLabel = 'Quit AI Usage';
   const openAtLoginLabel = 'Open at Login';
 
   final now = fixedNow;

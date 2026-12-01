@@ -1,7 +1,7 @@
 abstract final class UsageStrings {
   static const title = 'AI usage';
   static const refresh = 'Refresh';
-  static const quit = 'Quit AI Usage Bar';
+  static const quit = 'Quit AI Usage';
   static const quitShortcut = '⌘Q';
   static const limitReached = 'Limit reached';
   static const resetting = 'Resetting…';
