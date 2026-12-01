@@ -2,9 +2,6 @@ import 'package:ai_usage_bar/ui/core/theme/app_opacity.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_radius.dart';
 import 'package:flutter/material.dart';
 
-/// A borderless pressable area with a soft rounded highlight while hovered,
-/// focused or pressed, and no ripple. Disabled when [onPressed] is null.
-/// Adds no semantics role: wrap it to announce a button or a toggle.
 class HighlightPressable extends StatefulWidget {
   const HighlightPressable({
     super.key,

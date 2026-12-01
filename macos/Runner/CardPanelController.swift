@@ -70,7 +70,7 @@ final class CardPanelController {
     }
     panel.setFrame(newFrame, display: false)
     panel.makeKeyAndOrderFront(nil)
-    Self.activateApp()
+    Self.activateAppUnlessMenuBarManagesSession()
     panel.invalidateShadow()
     closeOnOutsideEvents()
     delegate?.cardDidShow(in: panel)
@@ -119,9 +119,7 @@ final class CardPanelController {
     }
     let visible = screen.visibleFrame
     let anchorRect = anchorWindow.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-    let hasMenuBar = visible.maxY < screen.frame.maxY
-    let menuBarBottom = hasMenuBar ? visible.maxY : anchorWindow.frame.minY
-    let top = menuBarBottom - Self.gapBelowMenuBar
+    let top = (screen.menuBarBottom ?? anchorWindow.frame.minY) - Self.gapBelowMenuBar
     let fitted = fittedHeight(top: top, in: visible)
     let centredX = anchorRect.midX - Self.width / 2
     let x = min(
@@ -160,16 +158,15 @@ final class CardPanelController {
     }
   }
 
-  // On macOS 27 the menu bar handles clicks on it itself, such as one on this
-  // item on another display, which closes the card here and opens it there.
-  // Cancelling its session during that click would also end the session it
-  // opens, so the card waits until the click is over and closes only if the
-  // menu bar left it as it was.
   private func closeUnlessMenuBarClick() {
-    guard #available(macOS 27.0, *), Self.isMouseInMenuBar() else {
+    guard Self.menuBarManagesCardSession, Self.isMouseInMenuBar() else {
       close()
       return
     }
+    closeIfMenuBarLeavesCardUnchanged()
+  }
+
+  private func closeIfMenuBarLeavesCardUnchanged() {
     if isWaitingForMenuBarClick { return }
     isWaitingForMenuBarClick = true
     let transitionAtClick = transition
@@ -177,19 +174,26 @@ final class CardPanelController {
       DispatchQueue.main.asyncAfter(deadline: .now() + Self.menuBarSettleDelay) {
         guard let self else { return }
         self.isWaitingForMenuBarClick = false
-        guard self.transition == transitionAtClick else { return }
-        self.close()
+        if self.transition == transitionAtClick {
+          self.close()
+        }
       }
     }
   }
 
+  private static var menuBarManagesCardSession: Bool {
+    if #available(macOS 27.0, *) { return true }
+    return false
+  }
+
   private static func isMouseInMenuBar() -> Bool {
     let location = NSEvent.mouseLocation
-    guard let screen = NSScreen.screens.first(where: { NSMouseInRect(location, $0.frame, false) })
+    guard let screen = NSScreen.screens.first(where: { NSMouseInRect(location, $0.frame, false) }),
+      let menuBarBottom = screen.menuBarBottom
     else {
       return false
     }
-    return location.y >= screen.visibleFrame.maxY
+    return location.y >= menuBarBottom
   }
 
   private static func whenMouseIsUp(_ action: @escaping () -> Void) {
@@ -215,11 +219,14 @@ final class CardPanelController {
     }
   }
 
-  // On macOS 27 the menu bar gives the card keyboard focus for its session.
-  // Activating the app too makes macOS move the active menu bar to the display
-  // of the previous app's focused window, which ends the session there.
-  private static func activateApp() {
-    if #available(macOS 27.0, *) { return }
+  private static func activateAppUnlessMenuBarManagesSession() {
+    if menuBarManagesCardSession { return }
     NSApp.activate(ignoringOtherApps: true)
+  }
+}
+
+extension NSScreen {
+  fileprivate var menuBarBottom: CGFloat? {
+    return visibleFrame.maxY < frame.maxY ? visibleFrame.maxY : nil
   }
 }

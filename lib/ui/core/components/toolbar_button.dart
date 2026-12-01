@@ -2,8 +2,6 @@ import 'package:ai_usage_bar/ui/core/components/highlight_pressable.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_opacity.dart';
 import 'package:flutter/material.dart';
 
-/// A borderless icon button styled like a macOS toolbar button, labelled by
-/// [tooltip]. Disabled when [onPressed] is null.
 class ToolbarButton extends StatelessWidget {
   const ToolbarButton({
     super.key,

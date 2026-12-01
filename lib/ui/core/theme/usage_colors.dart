@@ -37,8 +37,6 @@ class UsageColors extends ThemeExtension<UsageColors> {
     skeletonHighlight: Color(0x38FFFFFF),
   );
 
-  /// The theme's [UsageColors], or the default for its brightness when the
-  /// theme does not register one.
   static UsageColors of(BuildContext context) {
     final theme = Theme.of(context);
     return theme.extension<UsageColors>() ??

@@ -4,8 +4,6 @@ import 'package:ai_usage_bar/ui/core/theme/app_opacity.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
 import 'package:flutter/material.dart';
 
-/// A full-width button row styled like a macOS menu item, with an optional
-/// keyboard [shortcut] hint on the right. Disabled when [onPressed] is null.
 class MenuRow extends StatelessWidget {
   const MenuRow({
     super.key,
@@ -14,8 +12,6 @@ class MenuRow extends StatelessWidget {
     this.shortcut,
   });
 
-  /// The gap between the row's edge, where its highlight starts, and its
-  /// label. Content that lines up with the label is inset by this much.
   static const labelInset = AppSpacing.sm;
 
   final String label;
@@ -41,9 +37,6 @@ class MenuRow extends StatelessWidget {
   }
 }
 
-/// A row styled like [MenuRow] with an [AppSwitch] on the right, announced
-/// as one toggle. A click anywhere on the row flips [value]. Disabled when
-/// [onChanged] is null.
 class MenuToggleRow extends StatelessWidget {
   const MenuToggleRow({
     super.key,

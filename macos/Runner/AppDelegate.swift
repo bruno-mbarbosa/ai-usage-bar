@@ -31,7 +31,8 @@ class AppDelegate: FlutterAppDelegate {
     flutterViewController.engine.run(withEntrypoint: nil)
   }
 
-  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply
+  {
     return .terminateNow
   }
 
@@ -68,4 +69,3 @@ extension AppDelegate: CardPanelControllerDelegate {
     statusBarChannel?.sendPopoverDidClose()
   }
 }
-

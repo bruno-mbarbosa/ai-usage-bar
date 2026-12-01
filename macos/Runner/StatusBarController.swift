@@ -45,8 +45,6 @@ final class StatusBarController: NSObject, StatusBar {
     NSStatusBar.system.removeStatusItem(statusItem)
   }
 
-  // The gauge only stands in for the title until Flutter sends one, so the item
-  // is never empty and can always be clicked.
   func setTitle(_ title: String) {
     guard let button = statusItem.button else { return }
     button.title = title
@@ -97,8 +95,6 @@ final class StatusBarController: NSObject, StatusBar {
     }
   }
 
-  // Pressing the icon can start closing the card before the click ends, so the
-  // toggle uses the card's visibility from the moment of the press.
   private func installPressMonitor() {
     pressMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
       self?.notePress(event)
@@ -133,8 +129,6 @@ final class StatusBarController: NSObject, StatusBar {
     highlightWhileShown(button)
   }
 
-  // Before macOS 27, the item only looks pressed through `highlight(_:)`, and the
-  // button clears it when the click that opened the card ends.
   private func highlightWhileShown(_ button: NSStatusBarButton) {
     DispatchQueue.main.async { [weak self] in
       guard let self, self.card.isShown else { return }
@@ -196,8 +190,6 @@ extension StatusBarController: NSMenuDelegate {
   }
 }
 
-// On macOS 27, the menu bar opens and ends the card's session itself, and draws
-// the item's pressed look while the session lasts.
 @available(macOS 27.0, *)
 extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
   func statusItem(

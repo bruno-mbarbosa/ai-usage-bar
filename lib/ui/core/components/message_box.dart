@@ -3,8 +3,6 @@ import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
 import 'package:ai_usage_bar/ui/core/theme/usage_colors.dart';
 import 'package:flutter/material.dart';
 
-/// A tinted box with an icon, a short message and an optional [action]
-/// shown under the message.
 class MessageBox extends StatelessWidget {
   const MessageBox({
     super.key,

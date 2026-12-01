@@ -18,8 +18,6 @@ final class CardContentViewController: NSViewController {
     fatalError("init(coder:) is not supported")
   }
 
-  // Autoresizing (not Auto Layout) so the Flutter view gets its size right away,
-  // while the panel is still hidden, instead of on the first layout pass.
   override func loadView() {
     let root = NSView(frame: NSRect(origin: .zero, size: initialSize))
     addChild(content)

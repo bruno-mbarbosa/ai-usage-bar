@@ -7,9 +7,6 @@ final class CardPanel: NSPanel {
 
   private weak var mouseEventTarget: NSResponder?
 
-  // Non-activating, so the card can take keyboard focus and look active
-  // without activating the app, which on macOS 27 would end the menu bar's
-  // session for the card.
   init(contentViewController: NSViewController, mouseEventTarget: NSResponder) {
     super.init(
       contentRect: .zero,
@@ -32,19 +29,13 @@ final class CardPanel: NSPanel {
     return true
   }
 
-  // On macOS 27, AppKit stops passing mouse events from Flutter's view up to
-  // its view controller, so no click reaches Flutter. The Flutter view fills
-  // the panel, so the panel hands them to the controller directly, as Flutter
-  // itself does on macOS 13.3 and earlier.
   override func sendEvent(_ event: NSEvent) {
-    guard let mouseEventTarget, Self.forward(event, to: mouseEventTarget) else {
+    guard let mouseEventTarget, Self.forwardMouseEvent(event, to: mouseEventTarget) else {
       super.sendEvent(event)
       return
     }
   }
 
-  // Flutter passes the key events it doesn't handle up the responder chain, so
-  // Escape reaches the panel only when no widget (e.g. a tooltip) used it.
   override func keyDown(with event: NSEvent) {
     guard Self.isEscape(event), let onEscape else {
       super.keyDown(with: event)
@@ -53,7 +44,7 @@ final class CardPanel: NSPanel {
     onEscape()
   }
 
-  private static func forward(_ event: NSEvent, to target: NSResponder) -> Bool {
+  private static func forwardMouseEvent(_ event: NSEvent, to target: NSResponder) -> Bool {
     switch event.type {
     case .leftMouseDown: target.mouseDown(with: event)
     case .leftMouseUp: target.mouseUp(with: event)

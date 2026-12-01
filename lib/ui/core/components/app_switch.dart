@@ -2,8 +2,6 @@ import 'package:ai_usage_bar/ui/core/theme/app_opacity.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// A small switch styled like the macOS one, with the system blue track when
-/// on. Disabled when [onChanged] is null.
 class AppSwitch extends StatelessWidget {
   const AppSwitch({super.key, required this.value, required this.onChanged});
 
