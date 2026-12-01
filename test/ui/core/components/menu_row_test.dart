@@ -66,7 +66,9 @@ void main() {
       expect(style?.color, Theme.of(context).colorScheme.onSurface);
       expect(
         textColor(tester, shortcut),
-        Theme.of(context).colorScheme.onSurfaceVariant,
+        Theme.of(
+          context,
+        ).colorScheme.onSurface.withValues(alpha: AppOpacity.secondary),
       );
     });
 
@@ -134,7 +136,9 @@ void main() {
       );
       expect(
         textColor(tester, shortcut),
-        colorScheme.onSurfaceVariant.withValues(alpha: AppOpacity.disabled),
+        colorScheme.onSurface.withValues(
+          alpha: AppOpacity.secondary * AppOpacity.disabled,
+        ),
       );
       expect(highlightColorOf(tester, row), isNull);
     });

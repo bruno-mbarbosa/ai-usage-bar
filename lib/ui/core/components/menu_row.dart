@@ -119,7 +119,9 @@ class _ShortcutHint extends StatelessWidget {
     return ExcludeSemantics(
       child: _MenuText(
         text: shortcut,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        color: Theme.of(
+          context,
+        ).colorScheme.onSurface.withValues(alpha: AppOpacity.secondary),
         isEnabled: isEnabled,
       ),
     );
@@ -148,7 +150,9 @@ class _MenuText extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
         fontSize: _fontSize,
         letterSpacing: 0,
-        color: isEnabled ? color : color.withValues(alpha: AppOpacity.disabled),
+        color: isEnabled
+            ? color
+            : color.withValues(alpha: color.a * AppOpacity.disabled),
       ),
     );
   }
