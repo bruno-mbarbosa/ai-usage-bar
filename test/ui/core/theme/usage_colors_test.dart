@@ -71,6 +71,7 @@ void main() {
       expect(copy.critical, Colors.purple);
       expect(copy.warning, UsageColors.light.warning);
       expect(copy.track, UsageColors.light.track);
+      expect(copy.separator, UsageColors.light.separator);
     });
 
     final lerpCases = [
@@ -87,6 +88,7 @@ void main() {
         expect(lerped.normal, testCase.expected.normal);
         expect(lerped.track, testCase.expected.track);
         expect(lerped.skeletonHighlight, testCase.expected.skeletonHighlight);
+        expect(lerped.separator, testCase.expected.separator);
       });
     }
 

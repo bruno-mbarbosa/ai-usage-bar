@@ -1,5 +1,6 @@
 import 'package:ai_usage_bar/domain/models/usage_provider.dart';
 import 'package:ai_usage_bar/ui/core/components/menu_row.dart';
+import 'package:ai_usage_bar/ui/core/components/menu_separator.dart';
 import 'package:ai_usage_bar/ui/core/components/size_reporter.dart';
 import 'package:ai_usage_bar/ui/core/components/toolbar_button.dart';
 import 'package:ai_usage_bar/ui/core/theme/app_spacing.dart';
@@ -80,14 +81,14 @@ class _CardContent extends StatelessWidget {
         _CardHeader(isRefreshing: state.isRefreshing),
         const SizedBox(height: AppSpacing.md),
         for (final (index, provider) in UsageProvider.values.indexed) ...[
-          if (index > 0) const Divider(height: AppSpacing.xl),
+          if (index > 0) const MenuSeparator(height: AppSpacing.xl),
           ProviderSection(
             provider: provider,
             providerState: state.of(provider),
             now: state.now,
           ),
         ],
-        const Divider(height: AppSpacing.xl),
+        const MenuSeparator(height: AppSpacing.xl),
       ],
     );
   }

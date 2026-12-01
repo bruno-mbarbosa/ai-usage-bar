@@ -11,6 +11,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
     required this.messageBackground,
     required this.skeletonBase,
     required this.skeletonHighlight,
+    required this.separator,
   });
 
   static const light = UsageColors(
@@ -23,6 +24,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
     messageBackground: Color(0x0F000000),
     skeletonBase: Color(0x14000000),
     skeletonHighlight: Color(0x08000000),
+    separator: Color(0x26000000),
   );
 
   static const dark = UsageColors(
@@ -35,6 +37,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
     messageBackground: Color(0x14FFFFFF),
     skeletonBase: Color(0x1FFFFFFF),
     skeletonHighlight: Color(0x38FFFFFF),
+    separator: Color(0x26FFFFFF),
   );
 
   static UsageColors of(BuildContext context) {
@@ -52,6 +55,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
   final Color messageBackground;
   final Color skeletonBase;
   final Color skeletonHighlight;
+  final Color separator;
 
   @override
   UsageColors copyWith({
@@ -64,6 +68,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
     Color? messageBackground,
     Color? skeletonBase,
     Color? skeletonHighlight,
+    Color? separator,
   }) {
     return UsageColors(
       claudeAccent: claudeAccent ?? this.claudeAccent,
@@ -75,6 +80,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
       messageBackground: messageBackground ?? this.messageBackground,
       skeletonBase: skeletonBase ?? this.skeletonBase,
       skeletonHighlight: skeletonHighlight ?? this.skeletonHighlight,
+      separator: separator ?? this.separator,
     );
   }
 
@@ -99,6 +105,7 @@ class UsageColors extends ThemeExtension<UsageColors> {
         other.skeletonHighlight,
         t,
       )!,
+      separator: Color.lerp(separator, other.separator, t)!,
     );
   }
 }
