@@ -25,7 +25,7 @@ final class CardPanelController {
   ]
 
   weak var delegate: CardPanelControllerDelegate?
-  var onWillClose: (() -> Void)?
+  var onEndPressedLook: (() -> Void)?
 
   var isShown: Bool {
     return visibility == .shown
@@ -40,7 +40,7 @@ final class CardPanelController {
   private var height = initialHeight
   private var transition = 0
   private var outsideClickMonitor: Any?
-  private var resignActiveObserver: NSObjectProtocol?
+  private var otherAppActivationObserver: NSObjectProtocol?
   private var isWaitingForMenuBarClick = false
 
   init(content: NSViewController) {
@@ -78,11 +78,17 @@ final class CardPanelController {
   }
 
   func close(animated: Bool = true) {
+    close(animated: animated, endingPressedLook: true)
+  }
+
+  private func close(animated: Bool, endingPressedLook: Bool) {
     if visibility == .hidden { return }
     if visibility == .closing, animated { return }
     visibility = .closing
     stopClosingOnOutsideEvents()
-    onWillClose?()
+    if endingPressedLook {
+      onEndPressedLook?()
+    }
     transition += 1
     guard animated else {
       finishClosing()
@@ -147,35 +153,42 @@ final class CardPanelController {
     outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
       matching: Self.outsideClicks
     ) { [weak self] _ in
-      self?.closeUnlessMenuBarClick()
+      self?.closeForOutsideEvent()
     }
-    resignActiveObserver = NotificationCenter.default.addObserver(
-      forName: NSApplication.didResignActiveNotification,
-      object: NSApp,
+    otherAppActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification,
+      object: nil,
       queue: .main
-    ) { [weak self] _ in
-      self?.closeUnlessMenuBarClick()
+    ) { [weak self] notification in
+      guard Self.isOtherApp(notification) else { return }
+      self?.closeForOutsideEvent()
     }
   }
 
-  private func closeUnlessMenuBarClick() {
-    guard Self.menuBarManagesCardSession, Self.isMouseInMenuBar() else {
+  private static func isOtherApp(_ activation: Notification) -> Bool {
+    let app = activation.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+    return app?.processIdentifier != NSRunningApplication.current.processIdentifier
+  }
+
+  private func closeForOutsideEvent() {
+    if Self.menuBarManagesCardSession, Self.isMouseInMenuBar() {
+      closeKeepingPressedLookUntilMenuBarClickEnds()
+    } else {
       close()
-      return
     }
-    closeIfMenuBarLeavesCardUnchanged()
   }
 
-  private func closeIfMenuBarLeavesCardUnchanged() {
+  private func closeKeepingPressedLookUntilMenuBarClickEnds() {
     if isWaitingForMenuBarClick { return }
     isWaitingForMenuBarClick = true
-    let transitionAtClick = transition
+    close(animated: true, endingPressedLook: false)
+    let transitionAfterClose = transition
     Self.whenMouseIsUp { [weak self] in
       DispatchQueue.main.asyncAfter(deadline: .now() + Self.menuBarSettleDelay) {
         guard let self else { return }
         self.isWaitingForMenuBarClick = false
-        if self.transition == transitionAtClick {
-          self.close()
+        if self.transition == transitionAfterClose {
+          self.onEndPressedLook?()
         }
       }
     }
@@ -213,9 +226,9 @@ final class CardPanelController {
       NSEvent.removeMonitor(outsideClickMonitor)
       self.outsideClickMonitor = nil
     }
-    if let resignActiveObserver {
-      NotificationCenter.default.removeObserver(resignActiveObserver)
-      self.resignActiveObserver = nil
+    if let otherAppActivationObserver {
+      NSWorkspace.shared.notificationCenter.removeObserver(otherAppActivationObserver)
+      self.otherAppActivationObserver = nil
     }
   }
 

@@ -20,6 +20,10 @@ final class CardContentViewController: NSViewController {
 
   override func loadView() {
     let root = NSView(frame: NSRect(origin: .zero, size: initialSize))
+    root.wantsLayer = true
+    root.layer?.cornerRadius = Self.cornerRadius
+    root.layer?.cornerCurve = .continuous
+    root.layer?.masksToBounds = true
     addChild(content)
     for subview in [Self.makeBackground(), content.view] {
       subview.frame = root.bounds
@@ -27,6 +31,11 @@ final class CardContentViewController: NSViewController {
       root.addSubview(subview)
     }
     view = root
+  }
+
+  private static var cornerRadius: CGFloat {
+    if #available(macOS 26.0, *) { return glassCornerRadius }
+    return visualEffectCornerRadius
   }
 
   private static func makeBackground() -> NSView {

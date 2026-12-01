@@ -28,7 +28,7 @@ final class StatusBarController: NSObject, StatusBar {
     configureButton()
     configureQuitMenu()
     installQuitShortcut()
-    card.onWillClose = { [weak self] in
+    card.onEndPressedLook = { [weak self] in
       self?.endPressedLook()
     }
     if #available(macOS 27.0, *) {
