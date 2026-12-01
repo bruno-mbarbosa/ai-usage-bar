@@ -7,8 +7,16 @@ final class CardPanel: NSPanel {
 
   private weak var mouseEventTarget: NSResponder?
 
+  // Non-activating, so the card can take keyboard focus and look active
+  // without activating the app, which on macOS 27 would end the menu bar's
+  // session for the card.
   init(contentViewController: NSViewController, mouseEventTarget: NSResponder) {
-    super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+    super.init(
+      contentRect: .zero,
+      styleMask: [.borderless, .nonactivatingPanel],
+      backing: .buffered,
+      defer: true
+    )
     self.contentViewController = contentViewController
     self.mouseEventTarget = mouseEventTarget
     isOpaque = false
