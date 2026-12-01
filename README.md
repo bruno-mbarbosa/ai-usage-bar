@@ -1,18 +1,45 @@
-# AI Usage
+<p align="center">
+  <img src="design/app-icon.svg" width="160" height="160" alt="AI Usage app icon">
+</p>
 
-A macOS menu bar app that shows how much of your Claude (Pro/Max) and ChatGPT
-(Plus/Pro) subscription limits you have used. The menu bar shows the busiest
-main window of each provider, for example `C 32% · O 15%` (C for Claude, O for
-OpenAI). Click it to open a card with, for each provider: the plan and account
-email, every usage window the provider reports (5-hour session, weekly, and
-any model-specific weekly limits) with a usage bar, the percentage used and
-the time until it resets, when the data was last updated, and a short message
-when something is wrong (not logged in, login expired, offline, rate limited).
-The card also has a refresh button, an "Open at Login" switch and
-"Quit AI Usage" (⌘Q).
+<h1 align="center">AI Usage</h1>
 
-<img width="374" height="583" alt="Screenshot 2026-12-01 at 14 00 40" src="https://github.com/user-attachments/assets/8f7e885f-9115-4202-b000-b8c2e44b94a0" />
+<p align="center">
+  <strong>Your Claude and ChatGPT subscription limits, right in the macOS menu bar.</strong>
+</p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-12%2B-000000?logo=apple&logoColor=white" alt="macOS 12 or later">
+  <img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License: Apache 2.0">
+</p>
+
+AI Usage shows how much of your Claude (Pro/Max) and ChatGPT (Plus/Pro)
+subscription limits you have used, without opening a browser or a terminal.
+The menu bar shows the busiest main window of each provider, for example
+`C 32% · O 15%` (C for Claude, O for OpenAI). Click it to see the details.
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/8f7e885f-9115-4202-b000-b8c2e44b94a0" width="374" height="583" alt="The AI Usage card open under the menu bar, showing the Claude and ChatGPT usage windows">
+</p>
+
+## Features
+
+- **Menu bar at a glance:** the busiest main window of each provider. It rolls
+  over to 0% at the exact reset time.
+- **Every usage window:** the 5-hour session, weekly and any model-specific
+  weekly limits the provider reports, each with a usage bar, the percentage
+  used and the time until it resets.
+- **Plan and account:** the plan of each provider and its account email, partly
+  hidden (`br•••@example.com`).
+- **Clear status:** when the data was last updated, and a short message when
+  something is wrong (not logged in, login expired, offline, rate limited).
+- **Always fresh:** refreshes every 5 minutes, when you open the card and when
+  your Mac wakes, plus a refresh button.
+- **Native look:** a Liquid Glass card on macOS 26 and later that follows light
+  and dark mode.
+- **Open at Login** switch and **Quit AI Usage** (⌘Q) in the card.
+- **Private:** reuses the logins of Claude Code and Codex CLI, never stores or
+  refreshes tokens, and has no analytics.
 
 ## Requirements
 
@@ -21,6 +48,33 @@ The card also has a refresh button, an "Open at Login" switch and
   a Claude Pro or Max plan (run `claude` once and log in).
 - [Codex CLI](https://github.com/openai/codex) logged in with your ChatGPT
   account (`codex login`, then "Sign in with ChatGPT").
+
+> [!NOTE]
+> AI Usage currently supports **one subscription per provider**: the Claude
+> account Claude Code is logged into, and the ChatGPT account Codex CLI is
+> logged into.
+
+## Install
+
+```sh
+flutter build macos --release
+cp -R "build/macos/Build/Products/Release/AI Usage.app" /Applications/
+open "/Applications/AI Usage.app"
+```
+
+Then open the card and turn on "Open at Login". Install to `/Applications`
+first: macOS registers the login item for the copy of the app that turns it
+on, so enabling it from the build folder would register that path instead.
+If macOS needs your approval, the card says so and has a button that opens
+the Login Items page of System Settings.
+
+The release build targets Apple Silicon (arm64) only. This works around
+Flutter 3.41 with Xcode 27 failing universal builds at `lipo -verify_arch`
+([flutter/flutter#189576](https://github.com/flutter/flutter/issues/189576)).
+After upgrading to a Flutter version with the fix, delete the line
+`EXCLUDED_ARCHS = x86_64;` from the Runner target's Release build settings in
+`macos/Runner.xcodeproj/project.pbxproj` (in Xcode: Runner target → Build
+Settings → Excluded Architectures → Release) to build a universal app again.
 
 ## How it works
 
@@ -68,9 +122,14 @@ reset time, without making a request; the next refresh brings the new numbers.
 - No analytics, telemetry or crash reporting.
 - Requests go only to Anthropic (`api.anthropic.com`) and OpenAI
   (`chatgpt.com`).
+- The App Sandbox is turned off on purpose. A sandboxed app can't read
+  `~/.claude` or `~/.codex`, and can't run `/usr/bin/security` to read the
+  Keychain item Claude Code created.
 
 ## Caveats
 
+- Only one subscription per provider is supported for now (see
+  [Requirements](#requirements)).
 - The endpoints are unofficial and undocumented. They may change or stop
   working at any time, and the app will show "Couldn't read usage" until it is
   updated.
@@ -80,32 +139,6 @@ reset time, without making a request; the next refresh brings the new numbers.
 - "Login expired" is normal when you haven't used Claude Code or Codex
   recently: their tokens are short-lived and this app never refreshes them.
   Run `claude` or `codex` once and the next refresh picks the new token up.
-
-## Build and install
-
-```sh
-flutter build macos --release
-cp -R "build/macos/Build/Products/Release/AI Usage.app" /Applications/
-open "/Applications/AI Usage.app"
-```
-
-The release build targets Apple Silicon (arm64) only. This works around
-Flutter 3.41 with Xcode 27 failing universal builds at `lipo -verify_arch`
-([flutter/flutter#189576](https://github.com/flutter/flutter/issues/189576)).
-After upgrading to a Flutter version with the fix, delete the line
-`EXCLUDED_ARCHS = x86_64;` from the Runner target's Release build settings in
-`macos/Runner.xcodeproj/project.pbxproj` (in Xcode: Runner target → Build
-Settings → Excluded Architectures → Release) to build a universal app again.
-
-Then open the card and turn on "Open at Login". Install to `/Applications`
-first: macOS registers the login item for the copy of the app that turns it
-on, so enabling it from the build folder would register that path instead.
-If macOS needs your approval, the card says so and has a button that opens
-the Login Items page of System Settings.
-
-The App Sandbox is turned off on purpose. A sandboxed app can't read
-`~/.claude` or `~/.codex`, and can't run `/usr/bin/security` to read the
-Keychain item Claude Code created.
 
 ## Uninstall
 
