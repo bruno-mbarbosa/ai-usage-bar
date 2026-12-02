@@ -33,7 +33,7 @@ The menu bar shows the busiest main window of each provider, for example
   hidden (`br•••@example.com`).
 - **Clear status:** when the data was last updated, and a short message when
   something is wrong (not logged in, login expired, offline, rate limited).
-- **Always fresh:** refreshes every 5 minutes, when you open the card and when
+- **Always fresh:** refreshes every 2.5 minutes, when you open the card and when
   your Mac wakes, plus a refresh button.
 - **Native look:** a Liquid Glass card on macOS 26 and later that follows light
   and dark mode.
@@ -101,7 +101,7 @@ or Codex refreshes it.
 
 When it refreshes:
 
-- every 5 minutes per provider;
+- every 2.5 minutes per provider;
 - when you open the card, if the last attempt is more than 90 seconds old;
 - when the Mac wakes from sleep, with the same 90-second rule;
 - when you press the refresh button.

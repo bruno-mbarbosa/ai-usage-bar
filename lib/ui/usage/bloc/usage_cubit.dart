@@ -27,7 +27,7 @@ class UsageCubit extends Cubit<UsageState> {
        _now = now,
        super(UsageState.initial(now: now()));
 
-  static const pollInterval = Duration(minutes: 5);
+  static const pollInterval = Duration(minutes: 2, seconds: 30);
   static const refreshOnShowAfter = Duration(seconds: 90);
   static const clockTickMargin = Duration(milliseconds: 100);
   static const minClockTickDelay = Duration(seconds: 1);

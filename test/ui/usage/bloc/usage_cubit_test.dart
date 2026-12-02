@@ -425,7 +425,7 @@ void main() {
   });
 
   group('UsageCubit polling', () {
-    test('should poll each provider 5 minutes after its last attempt', () {
+    test('should poll each provider 2.5 minutes after its last attempt', () {
       fakeAsync((async) {
         // Arrange
         final cubit = startInFakeTime(async);
@@ -433,7 +433,7 @@ void main() {
         verify(() => chatGpt.fetchUsage()).called(1);
 
         // Act
-        async.elapse(const Duration(minutes: 4, seconds: 59));
+        async.elapse(const Duration(minutes: 2, seconds: 29));
 
         // Assert
         verifyNever(() => claude.fetchUsage());
@@ -478,18 +478,18 @@ void main() {
         // Arrange
         final cubit = startInFakeTime(async);
         verify(() => claude.fetchUsage()).called(1);
-        async.elapse(const Duration(minutes: 3));
+        async.elapse(const Duration(minutes: 1, seconds: 30));
 
         // Act
         unawaited(cubit.refresh());
         async.flushMicrotasks();
-        async.elapse(const Duration(minutes: 4));
+        async.elapse(const Duration(minutes: 2, seconds: 29));
 
         // Assert
         verify(() => claude.fetchUsage()).called(1);
 
         // Act
-        async.elapse(const Duration(minutes: 1));
+        async.elapse(const Duration(seconds: 1));
 
         // Assert
         verify(() => claude.fetchUsage()).called(1);
@@ -592,7 +592,7 @@ void main() {
           final cubit = startInFakeTime(async);
           verify(() => claude.fetchUsage()).called(1);
           verify(() => chatGpt.fetchUsage()).called(1);
-          async.elapse(const Duration(minutes: 3));
+          async.elapse(const Duration(minutes: 2));
 
           // Act
           events.add(event);
@@ -1051,8 +1051,8 @@ void main() {
   });
 
   group('UsageCubit menu bar title rollover', () {
-    const claudeSessionReset = Duration(minutes: 2, seconds: 30);
-    const chatGptSessionReset = Duration(minutes: 4);
+    const claudeSessionReset = Duration(minutes: 1);
+    const chatGptSessionReset = Duration(minutes: 2);
     final claudeResetting = buildUsage(
       windows: [
         buildWindow(usedPercent: 50, resetsAt: t0.add(claudeSessionReset)),
@@ -1150,7 +1150,7 @@ void main() {
               id: 'other',
               kind: UsageWindowKind.other,
               usedPercent: 70,
-              resetsAt: t0.add(const Duration(minutes: 3)),
+              resetsAt: t0.add(const Duration(minutes: 2)),
             ),
           ],
         ),
@@ -1234,7 +1234,7 @@ void main() {
         sentTitles();
 
         // Act
-        sleptFor = const Duration(minutes: 3);
+        sleptFor = const Duration(minutes: 1, seconds: 30);
         events.add(StatusBarEvent.systemDidWake);
         async.flushMicrotasks();
 
